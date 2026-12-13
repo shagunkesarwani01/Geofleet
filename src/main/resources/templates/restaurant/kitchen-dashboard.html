@@ -281,11 +281,16 @@
 
 <!-- Filters order cards by status and manages the edit dish modal state -->
 <script>
+    // Extract normalized visible text snapshot (ignores randomized Spring Security _csrf tokens)
+    function getKitchenSnapshot(root = document) {
+        return [
+            root.getElementById('kitchenHeaderSection')?.textContent,
+            root.getElementById('kitchenOrdersSection')?.textContent
+        ].map(t => (t || '').replace(/\s+/g, ' ').trim()).join('||');
+    }
+
     // Capture initial server-rendered snapshot before client-side filters modify DOM classes
-    const initialKitchenSnapshot = [
-        document.getElementById('kitchenHeaderSection')?.innerHTML.trim(),
-        document.getElementById('kitchenOrdersSection')?.innerHTML.trim()
-    ].join('||');
+    const initialKitchenSnapshot = getKitchenSnapshot(document);
 
     function filterKitchenCards(filter) {
         // Persist active filter tab across auto-reloads
@@ -331,10 +336,7 @@
             if (!res.ok) return;
             const html = await res.text();
             const doc = new DOMParser().parseFromString(html, 'text/html');
-            const latestKitchenSnapshot = [
-                doc.getElementById('kitchenHeaderSection')?.innerHTML.trim(),
-                doc.getElementById('kitchenOrdersSection')?.innerHTML.trim()
-            ].join('||');
+            const latestKitchenSnapshot = getKitchenSnapshot(doc);
 
             if (latestKitchenSnapshot && latestKitchenSnapshot !== initialKitchenSnapshot) {
                 window.location.reload();

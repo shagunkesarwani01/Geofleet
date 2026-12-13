@@ -505,12 +505,16 @@
 
 <!-- Manages modal visibility, directory panel tabs, table search, and browser GPS capture -->
 <script>
-    // Capture initial server-rendered snapshot before client-side tabs or search modify DOM classes
-    const initialAdminSnapshot = [
-        document.getElementById('adminTelemetryStrip')?.innerHTML.trim(),
-        document.getElementById('adminKpiCards')?.innerHTML.trim(),
-        document.getElementById('adminDirectoryPanels')?.innerHTML.trim()
-    ].join('||');
+    // Extract normalized visible text snapshot (ignores randomized Spring Security _csrf tokens)
+    function getAdminSnapshot(root = document) {
+        return [
+            root.getElementById('adminTelemetryStrip')?.textContent,
+            root.getElementById('adminKpiCards')?.textContent,
+            root.getElementById('adminDirectoryPanels')?.textContent
+        ].map(t => (t || '').replace(/\s+/g, ' ').trim()).join('||');
+    }
+
+    const initialAdminSnapshot = getAdminSnapshot(document);
 
     function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
     function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
@@ -583,7 +587,7 @@
         }
     }
 
-    // Poll in background every 5 seconds and reload only when fleet KPIs, orders, or directory records change
+    // Auto-refresh admin fleet monitor every 5 seconds unless a modal is open or user is searching/typing
     setInterval(async () => {
         const hasOpenModal = Array.from(document.querySelectorAll('.admin-modal')).some(m => !m.classList.contains('hidden'));
         const isTyping = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
@@ -594,11 +598,7 @@
             if (!res.ok) return;
             const html = await res.text();
             const doc = new DOMParser().parseFromString(html, 'text/html');
-            const latestAdminSnapshot = [
-                doc.getElementById('adminTelemetryStrip')?.innerHTML.trim(),
-                doc.getElementById('adminKpiCards')?.innerHTML.trim(),
-                doc.getElementById('adminDirectoryPanels')?.innerHTML.trim()
-            ].join('||');
+            const latestAdminSnapshot = getAdminSnapshot(doc);
 
             if (latestAdminSnapshot && latestAdminSnapshot !== initialAdminSnapshot) {
                 window.location.reload();

@@ -325,6 +325,9 @@
         });
     }
 
+    // Extract normalized visible text snapshot (ignores randomized Spring Security _csrf tokens)
+    const initialMissionText = document.getElementById('activeMissionContainer')?.textContent.replace(/\s+/g, ' ').trim();
+
     // Poll in background every 5 seconds and reload only when active delivery mission state changes
     setInterval(async () => {
         const isTyping = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
@@ -335,10 +338,9 @@
             if (!res.ok) return;
             const html = await res.text();
             const doc = new DOMParser().parseFromString(html, 'text/html');
-            const currentMissionHtml = document.getElementById('activeMissionContainer')?.innerHTML.trim();
-            const latestMissionHtml = doc.getElementById('activeMissionContainer')?.innerHTML.trim();
+            const latestMissionText = doc.getElementById('activeMissionContainer')?.textContent.replace(/\s+/g, ' ').trim();
 
-            if (currentMissionHtml && latestMissionHtml && currentMissionHtml !== latestMissionHtml) {
+            if (initialMissionText && latestMissionText && initialMissionText !== latestMissionText) {
                 window.location.reload();
             }
         } catch (e) {
@@ -346,5 +348,6 @@
         }
     }, 5000);
 </script>
+
 </body>
 </html>
