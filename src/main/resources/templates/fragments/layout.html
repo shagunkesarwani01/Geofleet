@@ -96,6 +96,9 @@
     </div>
     <div th:if="${error}" th:text="${error}" class="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium"></div>
     <div th:if="${success}" th:text="${success}" class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm font-medium"></div>
+    <!-- Support errorMessage and successMessage attributes from AuthController -->
+    <div th:if="${errorMessage}" th:text="${errorMessage}" class="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium"></div>
+    <div th:if="${successMessage}" th:text="${successMessage}" class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm font-medium"></div>
 </div>
 
 </body>
