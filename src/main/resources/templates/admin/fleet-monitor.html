@@ -38,7 +38,7 @@
         </div>
 
         <!-- Backend engineering telemetry strip -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-white/10 text-xs">
+        <div id="adminTelemetryStrip" class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-white/10 text-xs">
             <div class="bg-white/5 rounded-2xl p-3.5 border border-white/10">
                 <p class="text-stone-400 font-bold uppercase">Redis Geo Index</p>
                 <p class="font-mono text-base font-extrabold text-emerald-400 mt-1"
@@ -60,7 +60,7 @@
     </section>
 
     <!-- Fleet and order status summary KPI cards -->
-    <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+    <div id="adminKpiCards" class="grid grid-cols-2 md:grid-cols-5 gap-4">
         <div class="bg-white p-5 rounded-3xl border border-stone-100 shadow-sm">
             <p class="text-xs font-extrabold text-stone-400 uppercase">Online (Redis)</p>
             <p class="text-3xl font-extrabold text-emerald-600 mt-1" th:text="${summary.onlineRidersCount()}">0</p>
@@ -119,249 +119,251 @@
                class="w-full sm:w-72 px-4 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs font-semibold focus:bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none">
     </div>
 
-    <!-- Active dispatch orders table with manual retry dispatch action -->
-    <section data-panel="orders" class="admin-panel bg-white rounded-3xl shadow-sm border border-stone-100 overflow-hidden">
-        <div class="px-6 py-4 bg-orange-50/50 border-b border-stone-100 flex items-center justify-between">
-            <h2 class="font-extrabold text-stone-900">Ongoing Dispatch Orders</h2>
-            <span class="text-xs font-bold text-stone-500" th:text="${#lists.size(activeOrders)} + ' Live'">0</span>
-        </div>
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-stone-100 text-sm">
-                <thead class="bg-stone-50 text-stone-600 uppercase text-xs font-extrabold">
-                <tr>
-                    <th class="px-6 py-3.5 text-left">Order</th>
-                    <th class="px-6 py-3.5 text-left">Restaurant</th>
-                    <th class="px-6 py-3.5 text-left">Status</th>
-                    <th class="px-6 py-3.5 text-left">Assigned Rider</th>
-                    <th class="px-6 py-3.5 text-right">Dispatch Control</th>
-                </tr>
-                </thead>
-                <tbody class="divide-y divide-stone-100">
-                <tr th:each="o : ${activeOrders}" class="searchable-row hover:bg-orange-50/30">
-                    <td class="px-6 py-4 font-mono font-extrabold text-stone-900" th:text="'#' + ${o.id}">#1</td>
-                    <td class="px-6 py-4 font-bold text-stone-800" th:text="${o.restaurant.name}">Restaurant</td>
-                    <td class="px-6 py-4">
-                        <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-orange-100 text-orange-800"
-                              th:text="${o.status}">PLACED</span>
-                    </td>
-                    <td class="px-6 py-4 font-medium text-stone-700"
-                        th:text="${o.rider != null ? o.rider.user.name + ' (' + o.rider.vehicleNumber + ')' : 'Unassigned'}"></td>
-                    <td class="px-6 py-4 text-right">
-                        <form th:if="${o.status.name() == 'READY_FOR_PICKUP' and o.rider == null}"
-                              th:action="@{/admin/orders/{id}/retry-dispatch(id=${o.id})}" method="post">
-                            <button type="submit"
-                                    class="bg-orange-500 hover:bg-orange-600 text-white text-xs font-extrabold px-4 py-2 rounded-xl shadow-xs">
-                                Force Retry Dispatch
-                            </button>
-                        </form>
-                    </td>
-                </tr>
-                <tr th:if="${#lists.isEmpty(activeOrders)}">
-                    <td colspan="5" class="px-6 py-8 text-center text-stone-400 font-medium">No active orders in the system.</td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
-
-    <!-- Partner restaurants directory with edit, blacklist toggle, and delete actions -->
-    <section data-panel="restaurants" class="admin-panel bg-white rounded-3xl shadow-sm border border-stone-100 overflow-hidden">
-        <div class="px-6 py-4 bg-orange-50/50 border-b border-stone-100 flex items-center justify-between">
-            <h2 class="font-extrabold text-stone-900">Partner Restaurants Directory</h2>
-            <span class="text-xs font-bold text-stone-500" th:text="${#lists.size(restaurants)} + ' Total'">0</span>
-        </div>
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-stone-100 text-sm">
-                <thead class="bg-stone-50 text-stone-600 uppercase text-xs font-extrabold">
-                <tr>
-                    <th class="px-6 py-3.5 text-left">Restaurant</th>
-                    <th class="px-6 py-3.5 text-left">Owner &amp; Contact</th>
-                    <th class="px-6 py-3.5 text-left">Address</th>
-                    <th class="px-6 py-3.5 text-left">Status</th>
-                    <th class="px-6 py-3.5 text-right">Governance Actions</th>
-                </tr>
-                </thead>
-                <tbody class="divide-y divide-stone-100">
-                <tr th:each="r : ${restaurants}" class="searchable-row hover:bg-stone-50/60">
-                    <td class="px-6 py-4 font-extrabold text-stone-900" th:text="${r.name}">Name</td>
-                    <td class="px-6 py-4">
-                        <div class="font-bold text-stone-800" th:text="${r.owner.name}">Owner</div>
-                        <div class="text-xs text-stone-500" th:text="${r.owner.email} + ' • ' + ${r.owner.phone}">Contact</div>
-                    </td>
-                    <td class="px-6 py-4 text-stone-600 max-w-xs truncate" th:text="${r.address}">Address</td>
-                    <td class="px-6 py-4 whitespace-nowrap">
-                        <span th:if="${!r.owner.enabled}"
-                              class="px-3 py-1 rounded-full text-xs font-extrabold bg-stone-900 text-white">BLACKLISTED</span>
-                        <span th:if="${r.owner.enabled and r.open}"
-                              class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">OPEN</span>
-                        <span th:if="${r.owner.enabled and !r.open}"
-                              class="px-3 py-1 rounded-full text-xs font-extrabold bg-stone-100 text-stone-500">CLOSED</span>
-                    </td>
-                    <td class="px-6 py-4 text-right whitespace-nowrap">
-                        <div class="inline-flex items-center gap-2">
-                            <button type="button"
-                                    th:attr="data-id=${r.id}, data-rname=${r.name}, data-address=${r.address}, data-open=${r.open}, data-oname=${r.owner.name}, data-email=${r.owner.email}, data-phone=${r.owner.phone}"
-                                    onclick="openEditRestaurant(this)"
-                                    class="text-xs font-extrabold text-stone-700 bg-stone-100 hover:bg-stone-200 px-3 py-1.5 rounded-lg border border-stone-200 transition">
-                                Edit
-                            </button>
-
-                            <form th:action="@{/admin/restaurants/{id}/toggle-blacklist(id=${r.id})}" method="post" class="inline">
+    <div id="adminDirectoryPanels" class="space-y-8">
+        <!-- Active dispatch orders table with manual retry dispatch action -->
+        <section data-panel="orders" class="admin-panel bg-white rounded-3xl shadow-sm border border-stone-100 overflow-hidden">
+            <div class="px-6 py-4 bg-orange-50/50 border-b border-stone-100 flex items-center justify-between">
+                <h2 class="font-extrabold text-stone-900">Ongoing Dispatch Orders</h2>
+                <span class="text-xs font-bold text-stone-500" th:text="${#lists.size(activeOrders)} + ' Live'">0</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-stone-100 text-sm">
+                    <thead class="bg-stone-50 text-stone-600 uppercase text-xs font-extrabold">
+                    <tr>
+                        <th class="px-6 py-3.5 text-left">Order</th>
+                        <th class="px-6 py-3.5 text-left">Restaurant</th>
+                        <th class="px-6 py-3.5 text-left">Status</th>
+                        <th class="px-6 py-3.5 text-left">Assigned Rider</th>
+                        <th class="px-6 py-3.5 text-right">Dispatch Control</th>
+                    </tr>
+                    </thead>
+                    <tbody class="divide-y divide-stone-100">
+                    <tr th:each="o : ${activeOrders}" class="searchable-row hover:bg-orange-50/30">
+                        <td class="px-6 py-4 font-mono font-extrabold text-stone-900" th:text="'#' + ${o.id}">#1</td>
+                        <td class="px-6 py-4 font-bold text-stone-800" th:text="${o.restaurant.name}">Restaurant</td>
+                        <td class="px-6 py-4">
+                            <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-orange-100 text-orange-800"
+                                  th:text="${o.status}">PLACED</span>
+                        </td>
+                        <td class="px-6 py-4 font-medium text-stone-700"
+                            th:text="${o.rider != null ? o.rider.user.name + ' (' + o.rider.vehicleNumber + ')' : 'Unassigned'}"></td>
+                        <td class="px-6 py-4 text-right">
+                            <form th:if="${o.status.name() == 'READY_FOR_PICKUP' and o.rider == null}"
+                                  th:action="@{/admin/orders/{id}/retry-dispatch(id=${o.id})}" method="post">
                                 <button type="submit"
-                                        th:text="${r.owner.enabled ? 'Blacklist' : 'Unblock'}"
-                                        th:classappend="${r.owner.enabled ? 'text-amber-700 bg-amber-50 hover:bg-amber-100 border-amber-200' : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200'}"
-                                        class="text-xs font-extrabold px-3 py-1.5 rounded-lg border transition">
-                                    Blacklist
+                                        class="bg-orange-500 hover:bg-orange-600 text-white text-xs font-extrabold px-4 py-2 rounded-xl shadow-xs">
+                                    Force Retry Dispatch
                                 </button>
                             </form>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(activeOrders)}">
+                        <td colspan="5" class="px-6 py-8 text-center text-stone-400 font-medium">No active orders in the system.</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
 
-                            <form th:action="@{/admin/restaurants/{id}/delete(id=${r.id})}" method="post" class="inline"
-                                  onsubmit="return confirm('Delete this restaurant permanently? (If orders exist, it will be blacklisted instead)');">
-                                <button type="submit"
-                                        class="text-xs font-extrabold text-rose-600 hover:text-white bg-rose-50 hover:bg-rose-600 px-3 py-1.5 rounded-lg border border-rose-200 transition">
-                                    Delete
+        <!-- Partner restaurants directory with edit, blacklist toggle, and delete actions -->
+        <section data-panel="restaurants" class="admin-panel bg-white rounded-3xl shadow-sm border border-stone-100 overflow-hidden">
+            <div class="px-6 py-4 bg-orange-50/50 border-b border-stone-100 flex items-center justify-between">
+                <h2 class="font-extrabold text-stone-900">Partner Restaurants Directory</h2>
+                <span class="text-xs font-bold text-stone-500" th:text="${#lists.size(restaurants)} + ' Total'">0</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-stone-100 text-sm">
+                    <thead class="bg-stone-50 text-stone-600 uppercase text-xs font-extrabold">
+                    <tr>
+                        <th class="px-6 py-3.5 text-left">Restaurant</th>
+                        <th class="px-6 py-3.5 text-left">Owner &amp; Contact</th>
+                        <th class="px-6 py-3.5 text-left">Address</th>
+                        <th class="px-6 py-3.5 text-left">Status</th>
+                        <th class="px-6 py-3.5 text-right">Governance Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody class="divide-y divide-stone-100">
+                    <tr th:each="r : ${restaurants}" class="searchable-row hover:bg-stone-50/60">
+                        <td class="px-6 py-4 font-extrabold text-stone-900" th:text="${r.name}">Name</td>
+                        <td class="px-6 py-4">
+                            <div class="font-bold text-stone-800" th:text="${r.owner.name}">Owner</div>
+                            <div class="text-xs text-stone-500" th:text="${r.owner.email} + ' • ' + ${r.owner.phone}">Contact</div>
+                        </td>
+                        <td class="px-6 py-4 text-stone-600 max-w-xs truncate" th:text="${r.address}">Address</td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span th:if="${!r.owner.enabled}"
+                                  class="px-3 py-1 rounded-full text-xs font-extrabold bg-stone-900 text-white">BLACKLISTED</span>
+                            <span th:if="${r.owner.enabled and r.open}"
+                                  class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">OPEN</span>
+                            <span th:if="${r.owner.enabled and !r.open}"
+                                  class="px-3 py-1 rounded-full text-xs font-extrabold bg-stone-100 text-stone-500">CLOSED</span>
+                        </td>
+                        <td class="px-6 py-4 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-2">
+                                <button type="button"
+                                        th:attr="data-id=${r.id}, data-rname=${r.name}, data-address=${r.address}, data-open=${r.open}, data-oname=${r.owner.name}, data-email=${r.owner.email}, data-phone=${r.owner.phone}"
+                                        onclick="openEditRestaurant(this)"
+                                        class="text-xs font-extrabold text-stone-700 bg-stone-100 hover:bg-stone-200 px-3 py-1.5 rounded-lg border border-stone-200 transition">
+                                    Edit
                                 </button>
-                            </form>
-                        </div>
-                    </td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
 
-    <!-- Delivery fleet riders directory with Redis Geo pool status and governance controls -->
-    <section data-panel="riders" class="admin-panel bg-white rounded-3xl shadow-sm border border-stone-100 overflow-hidden">
-        <div class="px-6 py-4 bg-emerald-50/50 border-b border-stone-100 flex items-center justify-between">
-            <h2 class="font-extrabold text-stone-900">Delivery Fleet (Riders) Directory</h2>
-            <span class="text-xs font-bold text-stone-500" th:text="${#lists.size(riders)} + ' Total'">0</span>
-        </div>
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-stone-100 text-sm">
-                <thead class="bg-stone-50 text-stone-600 uppercase text-xs font-extrabold">
-                <tr>
-                    <th class="px-6 py-3.5 text-left">Rider</th>
-                    <th class="px-6 py-3.5 text-left">Vehicle &amp; Redis Geo</th>
-                    <th class="px-6 py-3.5 text-left">Last Telemetry GPS</th>
-                    <th class="px-6 py-3.5 text-left">Status</th>
-                    <th class="px-6 py-3.5 text-right">Governance Actions</th>
-                </tr>
-                </thead>
-                <tbody class="divide-y divide-stone-100">
-                <tr th:each="rd : ${riders}" class="searchable-row hover:bg-stone-50/60">
-                    <td class="px-6 py-4">
-                        <div class="font-extrabold text-stone-900" th:text="${rd.user.name}">Rider</div>
-                        <div class="text-xs text-stone-500" th:text="${rd.user.email} + ' • ' + ${rd.user.phone}">Contact</div>
-                    </td>
-                    <td class="px-6 py-4">
-                        <div class="font-mono font-bold text-stone-800" th:text="${rd.vehicleNumber}">UP70AB1234</div>
-                        <div class="text-[11px] font-bold"
-                             th:classappend="${rd.status.name() == 'ONLINE' ? 'text-emerald-600' : 'text-stone-400'}"
-                             th:text="${rd.status.name() == 'ONLINE' ? '● Redis Geo Indexed' : '○ Excluded from Pool'}">Pool</div>
-                    </td>
-                    <td class="px-6 py-4 font-mono text-xs text-stone-600"
-                        th:text="${rd.status.name() == 'ONLINE' ? 'Synced in Redis Geo (active_riders)' : (rd.status.name() == 'BUSY' ? 'Active Trip Telemetry' : 'Offline')}">
-                        Telemetry
-                    </td>
-                    <td class="px-6 py-4 whitespace-nowrap">
-                        <span th:if="${!rd.user.enabled}"
-                              class="px-3 py-1 rounded-full text-xs font-extrabold bg-stone-900 text-white">BLACKLISTED</span>
-                        <span th:if="${rd.user.enabled}"
-                              th:classappend="${rd.status.name() == 'ONLINE' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : (rd.status.name() == 'BUSY' ? 'bg-orange-50 text-orange-700 border-orange-200' : 'bg-stone-100 text-stone-600 border-stone-200')}"
-                              class="px-3 py-1 rounded-full text-xs font-extrabold border"
-                              th:text="${rd.status}">ONLINE</span>
-                    </td>
-                    <td class="px-6 py-4 text-right whitespace-nowrap">
-                        <div class="inline-flex items-center gap-2">
-                            <button type="button"
-                                    th:attr="data-id=${rd.id}, data-name=${rd.user.name}, data-email=${rd.user.email}, data-phone=${rd.user.phone}, data-vehicle=${rd.vehicleNumber}, data-status=${rd.status.name()}"
-                                    onclick="openEditRider(this)"
-                                    class="text-xs font-extrabold text-stone-700 bg-stone-100 hover:bg-stone-200 px-3 py-1.5 rounded-lg border border-stone-200 transition">
-                                Edit
-                            </button>
+                                <form th:action="@{/admin/restaurants/{id}/toggle-blacklist(id=${r.id})}" method="post" class="inline">
+                                    <button type="submit"
+                                            th:text="${r.owner.enabled ? 'Blacklist' : 'Unblock'}"
+                                            th:classappend="${r.owner.enabled ? 'text-amber-700 bg-amber-50 hover:bg-amber-100 border-amber-200' : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200'}"
+                                            class="text-xs font-extrabold px-3 py-1.5 rounded-lg border transition">
+                                        Blacklist
+                                    </button>
+                                </form>
 
-                            <form th:action="@{/admin/riders/{id}/toggle-blacklist(id=${rd.id})}" method="post" class="inline">
-                                <button type="submit"
-                                        th:text="${rd.user.enabled ? 'Blacklist' : 'Unblock'}"
-                                        th:classappend="${rd.user.enabled ? 'text-amber-700 bg-amber-50 hover:bg-amber-100 border-amber-200' : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200'}"
-                                        class="text-xs font-extrabold px-3 py-1.5 rounded-lg border transition">
-                                    Blacklist
+                                <form th:action="@{/admin/restaurants/{id}/delete(id=${r.id})}" method="post" class="inline"
+                                      onsubmit="return confirm('Delete this restaurant permanently? (If orders exist, it will be blacklisted instead)');">
+                                    <button type="submit"
+                                            class="text-xs font-extrabold text-rose-600 hover:text-white bg-rose-50 hover:bg-rose-600 px-3 py-1.5 rounded-lg border border-rose-200 transition">
+                                        Delete
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Delivery fleet riders directory with Redis Geo pool status and governance controls -->
+        <section data-panel="riders" class="admin-panel bg-white rounded-3xl shadow-sm border border-stone-100 overflow-hidden">
+            <div class="px-6 py-4 bg-emerald-50/50 border-b border-stone-100 flex items-center justify-between">
+                <h2 class="font-extrabold text-stone-900">Delivery Fleet (Riders) Directory</h2>
+                <span class="text-xs font-bold text-stone-500" th:text="${#lists.size(riders)} + ' Total'">0</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-stone-100 text-sm">
+                    <thead class="bg-stone-50 text-stone-600 uppercase text-xs font-extrabold">
+                    <tr>
+                        <th class="px-6 py-3.5 text-left">Rider</th>
+                        <th class="px-6 py-3.5 text-left">Vehicle &amp; Redis Geo</th>
+                        <th class="px-6 py-3.5 text-left">Last Telemetry GPS</th>
+                        <th class="px-6 py-3.5 text-left">Status</th>
+                        <th class="px-6 py-3.5 text-right">Governance Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody class="divide-y divide-stone-100">
+                    <tr th:each="rd : ${riders}" class="searchable-row hover:bg-stone-50/60">
+                        <td class="px-6 py-4">
+                            <div class="font-extrabold text-stone-900" th:text="${rd.user.name}">Rider</div>
+                            <div class="text-xs text-stone-500" th:text="${rd.user.email} + ' • ' + ${rd.user.phone}">Contact</div>
+                        </td>
+                        <td class="px-6 py-4">
+                            <div class="font-mono font-bold text-stone-800" th:text="${rd.vehicleNumber}">UP70AB1234</div>
+                            <div class="text-[11px] font-bold"
+                                 th:classappend="${rd.status.name() == 'ONLINE' ? 'text-emerald-600' : 'text-stone-400'}"
+                                 th:text="${rd.status.name() == 'ONLINE' ? '● Redis Geo Indexed' : '○ Excluded from Pool'}">Pool</div>
+                        </td>
+                        <td class="px-6 py-4 font-mono text-xs text-stone-600"
+                            th:text="${rd.status.name() == 'ONLINE' ? 'Synced in Redis Geo (active_riders)' : (rd.status.name() == 'BUSY' ? 'Active Trip Telemetry' : 'Offline')}">
+                            Telemetry
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span th:if="${!rd.user.enabled}"
+                                  class="px-3 py-1 rounded-full text-xs font-extrabold bg-stone-900 text-white">BLACKLISTED</span>
+                            <span th:if="${rd.user.enabled}"
+                                  th:classappend="${rd.status.name() == 'ONLINE' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : (rd.status.name() == 'BUSY' ? 'bg-orange-50 text-orange-700 border-orange-200' : 'bg-stone-100 text-stone-600 border-stone-200')}"
+                                  class="px-3 py-1 rounded-full text-xs font-extrabold border"
+                                  th:text="${rd.status}">ONLINE</span>
+                        </td>
+                        <td class="px-6 py-4 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-2">
+                                <button type="button"
+                                        th:attr="data-id=${rd.id}, data-name=${rd.user.name}, data-email=${rd.user.email}, data-phone=${rd.user.phone}, data-vehicle=${rd.vehicleNumber}, data-status=${rd.status.name()}"
+                                        onclick="openEditRider(this)"
+                                        class="text-xs font-extrabold text-stone-700 bg-stone-100 hover:bg-stone-200 px-3 py-1.5 rounded-lg border border-stone-200 transition">
+                                    Edit
                                 </button>
-                            </form>
 
-                            <form th:action="@{/admin/riders/{id}/delete(id=${rd.id})}" method="post" class="inline"
-                                  onsubmit="return confirm('Delete this rider permanently? (If trip history exists, rider will be blacklisted instead)');">
-                                <button type="submit"
-                                        class="text-xs font-extrabold text-rose-600 hover:text-white bg-rose-50 hover:bg-rose-600 px-3 py-1.5 rounded-lg border border-rose-200 transition">
-                                    Delete
+                                <form th:action="@{/admin/riders/{id}/toggle-blacklist(id=${rd.id})}" method="post" class="inline">
+                                    <button type="submit"
+                                            th:text="${rd.user.enabled ? 'Blacklist' : 'Unblock'}"
+                                            th:classappend="${rd.user.enabled ? 'text-amber-700 bg-amber-50 hover:bg-amber-100 border-amber-200' : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200'}"
+                                            class="text-xs font-extrabold px-3 py-1.5 rounded-lg border transition">
+                                        Blacklist
+                                    </button>
+                                </form>
+
+                                <form th:action="@{/admin/riders/{id}/delete(id=${rd.id})}" method="post" class="inline"
+                                      onsubmit="return confirm('Delete this rider permanently? (If trip history exists, rider will be blacklisted instead)');">
+                                    <button type="submit"
+                                            class="text-xs font-extrabold text-rose-600 hover:text-white bg-rose-50 hover:bg-rose-600 px-3 py-1.5 rounded-lg border border-rose-200 transition">
+                                        Delete
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Registered customers directory with account status and governance controls -->
+        <section data-panel="customers" class="admin-panel bg-white rounded-3xl shadow-sm border border-stone-100 overflow-hidden">
+            <div class="px-6 py-4 bg-blue-50/50 border-b border-stone-100 flex items-center justify-between">
+                <h2 class="font-extrabold text-stone-900">Registered Customers Directory</h2>
+                <span class="text-xs font-bold text-stone-500" th:text="${#lists.size(customers)} + ' Total'">0</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-stone-100 text-sm">
+                    <thead class="bg-stone-50 text-stone-600 uppercase text-xs font-extrabold">
+                    <tr>
+                        <th class="px-6 py-3.5 text-left">Customer Name</th>
+                        <th class="px-6 py-3.5 text-left">Email</th>
+                        <th class="px-6 py-3.5 text-left">Phone</th>
+                        <th class="px-6 py-3.5 text-left">Account</th>
+                        <th class="px-6 py-3.5 text-right">Governance Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody class="divide-y divide-stone-100">
+                    <tr th:each="c : ${customers}" class="searchable-row hover:bg-stone-50/60">
+                        <td class="px-6 py-4 font-extrabold text-stone-900" th:text="${c.name}">Customer</td>
+                        <td class="px-6 py-4 text-stone-600" th:text="${c.email}">Email</td>
+                        <td class="px-6 py-4 text-stone-600" th:text="${c.phone}">Phone</td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span th:if="${c.enabled}" class="px-3 py-1 rounded-full text-xs font-extrabold bg-blue-50 text-blue-700 border border-blue-200">ACTIVE</span>
+                            <span th:unless="${c.enabled}" class="px-3 py-1 rounded-full text-xs font-extrabold bg-stone-900 text-white">BLACKLISTED</span>
+                        </td>
+                        <td class="px-6 py-4 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-2">
+                                <button type="button"
+                                        th:attr="data-id=${c.id}, data-name=${c.name}, data-email=${c.email}, data-phone=${c.phone}, data-enabled=${c.enabled}"
+                                        onclick="openEditCustomer(this)"
+                                        class="text-xs font-extrabold text-stone-700 bg-stone-100 hover:bg-stone-200 px-3 py-1.5 rounded-lg border border-stone-200 transition">
+                                    Edit
                                 </button>
-                            </form>
-                        </div>
-                    </td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
 
-    <!-- Registered customers directory with account status and governance controls -->
-    <section data-panel="customers" class="admin-panel bg-white rounded-3xl shadow-sm border border-stone-100 overflow-hidden">
-        <div class="px-6 py-4 bg-blue-50/50 border-b border-stone-100 flex items-center justify-between">
-            <h2 class="font-extrabold text-stone-900">Registered Customers Directory</h2>
-            <span class="text-xs font-bold text-stone-500" th:text="${#lists.size(customers)} + ' Total'">0</span>
-        </div>
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-stone-100 text-sm">
-                <thead class="bg-stone-50 text-stone-600 uppercase text-xs font-extrabold">
-                <tr>
-                    <th class="px-6 py-3.5 text-left">Customer Name</th>
-                    <th class="px-6 py-3.5 text-left">Email</th>
-                    <th class="px-6 py-3.5 text-left">Phone</th>
-                    <th class="px-6 py-3.5 text-left">Account</th>
-                    <th class="px-6 py-3.5 text-right">Governance Actions</th>
-                </tr>
-                </thead>
-                <tbody class="divide-y divide-stone-100">
-                <tr th:each="c : ${customers}" class="searchable-row hover:bg-stone-50/60">
-                    <td class="px-6 py-4 font-extrabold text-stone-900" th:text="${c.name}">Customer</td>
-                    <td class="px-6 py-4 text-stone-600" th:text="${c.email}">Email</td>
-                    <td class="px-6 py-4 text-stone-600" th:text="${c.phone}">Phone</td>
-                    <td class="px-6 py-4 whitespace-nowrap">
-                        <span th:if="${c.enabled}" class="px-3 py-1 rounded-full text-xs font-extrabold bg-blue-50 text-blue-700 border border-blue-200">ACTIVE</span>
-                        <span th:unless="${c.enabled}" class="px-3 py-1 rounded-full text-xs font-extrabold bg-stone-900 text-white">BLACKLISTED</span>
-                    </td>
-                    <td class="px-6 py-4 text-right whitespace-nowrap">
-                        <div class="inline-flex items-center gap-2">
-                            <button type="button"
-                                    th:attr="data-id=${c.id}, data-name=${c.name}, data-email=${c.email}, data-phone=${c.phone}, data-enabled=${c.enabled}"
-                                    onclick="openEditCustomer(this)"
-                                    class="text-xs font-extrabold text-stone-700 bg-stone-100 hover:bg-stone-200 px-3 py-1.5 rounded-lg border border-stone-200 transition">
-                                Edit
-                            </button>
+                                <form th:action="@{/admin/customers/{id}/toggle-blacklist(id=${c.id})}" method="post" class="inline">
+                                    <button type="submit"
+                                            th:text="${c.enabled ? 'Blacklist' : 'Unblock'}"
+                                            th:classappend="${c.enabled ? 'text-amber-700 bg-amber-50 hover:bg-amber-100 border-amber-200' : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200'}"
+                                            class="text-xs font-extrabold px-3 py-1.5 rounded-lg border transition">
+                                        Blacklist
+                                    </button>
+                                </form>
 
-                            <form th:action="@{/admin/customers/{id}/toggle-blacklist(id=${c.id})}" method="post" class="inline">
-                                <button type="submit"
-                                        th:text="${c.enabled ? 'Blacklist' : 'Unblock'}"
-                                        th:classappend="${c.enabled ? 'text-amber-700 bg-amber-50 hover:bg-amber-100 border-amber-200' : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200'}"
-                                        class="text-xs font-extrabold px-3 py-1.5 rounded-lg border transition">
-                                    Blacklist
-                                </button>
-                            </form>
-
-                            <form th:action="@{/admin/customers/{id}/delete(id=${c.id})}" method="post" class="inline"
-                                  onsubmit="return confirm('Delete this customer permanently? (If order history exists, account will be blacklisted instead)');">
-                                <button type="submit"
-                                        class="text-xs font-extrabold text-rose-600 hover:text-white bg-rose-50 hover:bg-rose-600 px-3 py-1.5 rounded-lg border border-rose-200 transition">
-                                    Delete
-                                </button>
-                            </form>
-                        </div>
-                    </td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
+                                <form th:action="@{/admin/customers/{id}/delete(id=${c.id})}" method="post" class="inline"
+                                      onsubmit="return confirm('Delete this customer permanently? (If order history exists, account will be blacklisted instead)');">
+                                    <button type="submit"
+                                            class="text-xs font-extrabold text-rose-600 hover:text-white bg-rose-50 hover:bg-rose-600 px-3 py-1.5 rounded-lg border border-rose-200 transition">
+                                        Delete
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
 </main>
 
 <!-- Modal dialogs for creating and editing customers, restaurants, and riders -->
@@ -503,6 +505,13 @@
 
 <!-- Manages modal visibility, directory panel tabs, table search, and browser GPS capture -->
 <script>
+    // Capture initial server-rendered snapshot before client-side tabs or search modify DOM classes
+    const initialAdminSnapshot = [
+        document.getElementById('adminTelemetryStrip')?.innerHTML.trim(),
+        document.getElementById('adminKpiCards')?.innerHTML.trim(),
+        document.getElementById('adminDirectoryPanels')?.innerHTML.trim()
+    ].join('||');
+
     function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
     function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
@@ -574,12 +583,28 @@
         }
     }
 
-    // Auto-refresh admin fleet monitor every 5 seconds unless a modal is open or user is searching/typing
-    setInterval(() => {
+    // Poll in background every 5 seconds and reload only when fleet KPIs, orders, or directory records change
+    setInterval(async () => {
         const hasOpenModal = Array.from(document.querySelectorAll('.admin-modal')).some(m => !m.classList.contains('hidden'));
         const isTyping = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
-        if (!hasOpenModal && !isTyping) {
-            window.location.reload();
+        if (hasOpenModal || isTyping) return;
+
+        try {
+            const res = await fetch(window.location.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            if (!res.ok) return;
+            const html = await res.text();
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            const latestAdminSnapshot = [
+                doc.getElementById('adminTelemetryStrip')?.innerHTML.trim(),
+                doc.getElementById('adminKpiCards')?.innerHTML.trim(),
+                doc.getElementById('adminDirectoryPanels')?.innerHTML.trim()
+            ].join('||');
+
+            if (latestAdminSnapshot && latestAdminSnapshot !== initialAdminSnapshot) {
+                window.location.reload();
+            }
+        } catch (e) {
+            // Ignore transient network errors during background poll
         }
     }, 5000);
 </script>

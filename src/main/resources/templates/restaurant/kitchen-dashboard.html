@@ -10,7 +10,7 @@
 <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
 
     <!-- Partner restaurant header with store open/close toggle and KPI metrics -->
-    <div class="bg-gradient-to-r from-stone-900 via-stone-900 to-stone-800 text-white rounded-3xl p-6 sm:p-8 shadow-xl space-y-6">
+    <div id="kitchenHeaderSection" class="bg-gradient-to-r from-stone-900 via-stone-900 to-stone-800 text-white rounded-3xl p-6 sm:p-8 shadow-xl space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <div class="flex items-center gap-2">
@@ -23,7 +23,7 @@
                     <span th:text="${restaurant.address}">Address</span>
                     <span class="mx-2 text-stone-600">|</span>
                     <span class="font-mono text-orange-300"
-                          th:text="'Geo Anchor: (' + ${restaurant.latitude} + ', ' +${restaurant.longitude} + ')'">Coords</span>
+                          th:text="'Geo Anchor: (' + ${restaurant.latitude} + ', ' + ${restaurant.longitude} + ')'">Coords</span>
                 </p>
             </div>
 
@@ -65,7 +65,7 @@
     </div>
 
     <!-- Active kitchen order queue with status filter tabs and preparation workflow actions -->
-    <section>
+    <section id="kitchenOrdersSection">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h2 class="text-xl font-extrabold text-stone-900">
                 Active Kitchen Tickets
@@ -281,6 +281,12 @@
 
 <!-- Filters order cards by status and manages the edit dish modal state -->
 <script>
+    // Capture initial server-rendered snapshot before client-side filters modify DOM classes
+    const initialKitchenSnapshot = [
+        document.getElementById('kitchenHeaderSection')?.innerHTML.trim(),
+        document.getElementById('kitchenOrdersSection')?.innerHTML.trim()
+    ].join('||');
+
     function filterKitchenCards(filter) {
         // Persist active filter tab across auto-reloads
         sessionStorage.setItem('kitchenFilter', filter);
@@ -314,12 +320,27 @@
         filterKitchenCards(savedKitchenFilter);
     }
 
-    // Auto-refresh kitchen board every 5 seconds unless a modal is open or user is typing
-    setInterval(() => {
+    // Poll in background every 5 seconds and reload only when kitchen KPIs or order tickets change
+    setInterval(async () => {
         const isModalOpen = !document.getElementById('editDishModal').classList.contains('hidden');
         const isTyping = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
-        if (!isModalOpen && !isTyping) {
-            window.location.reload();
+        if (isModalOpen || isTyping) return;
+
+        try {
+            const res = await fetch(window.location.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            if (!res.ok) return;
+            const html = await res.text();
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            const latestKitchenSnapshot = [
+                doc.getElementById('kitchenHeaderSection')?.innerHTML.trim(),
+                doc.getElementById('kitchenOrdersSection')?.innerHTML.trim()
+            ].join('||');
+
+            if (latestKitchenSnapshot && latestKitchenSnapshot !== initialKitchenSnapshot) {
+                window.location.reload();
+            }
+        } catch (e) {
+            // Ignore transient network errors during background poll
         }
     }, 5000);
 </script>
