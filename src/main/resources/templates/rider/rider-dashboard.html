@@ -70,7 +70,7 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <!-- Assigned delivery mission card with route timeline, navigation links, and status actions -->
-        <section class="bg-white rounded-3xl shadow-sm border border-stone-100 p-6 flex flex-col justify-between">
+        <section id="activeMissionContainer" class="bg-white rounded-3xl shadow-sm border border-stone-100 p-6 flex flex-col justify-between">
             <div>
                 <div class="flex items-center justify-between mb-4">
                     <h2 class="text-lg font-extrabold text-stone-900">Active Delivery Mission</h2>
@@ -325,12 +325,24 @@
         });
     }
 
-    // Auto-refresh rider hub every 5 seconds to catch newly dispatched orders,
-    // pausing automatically while the 2-second route simulator is running or user is typing
-    setInterval(() => {
+    // Poll in background every 5 seconds and reload only when active delivery mission state changes
+    setInterval(async () => {
         const isTyping = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
-        if (!driveTimer && !isTyping) {
-            window.location.reload();
+        if (driveTimer || isTyping) return;
+
+        try {
+            const res = await fetch(window.location.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            if (!res.ok) return;
+            const html = await res.text();
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            const currentMissionHtml = document.getElementById('activeMissionContainer')?.innerHTML.trim();
+            const latestMissionHtml = doc.getElementById('activeMissionContainer')?.innerHTML.trim();
+
+            if (currentMissionHtml && latestMissionHtml && currentMissionHtml !== latestMissionHtml) {
+                window.location.reload();
+            }
+        } catch (e) {
+            // Ignore transient network errors during background poll
         }
     }, 5000);
 </script>
