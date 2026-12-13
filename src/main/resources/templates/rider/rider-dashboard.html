@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Delivery Partner Hub')}"></th:block>
+</head>
+<body class="bg-[#F8F9FA] min-h-screen font-sans">
+
+<!-- Shared navigation bar and global flash alerts -->
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+<div th:replace="~{fragments/layout :: alerts}"></div>
+
+<main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+
+    <!-- Rider status header with ONLINE/OFFLINE availability toggle and shift metrics -->
+    <div class="bg-gradient-to-r from-stone-900 via-stone-900 to-stone-800 text-white rounded-3xl shadow-xl p-6 sm:p-8 space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="inline-block w-2.5 h-2.5 rounded-full animate-pulse"
+                          th:classappend="${rider.status.name() == 'ONLINE' ? 'bg-emerald-400' : (rider.status.name() == 'BUSY' ? 'bg-orange-400' : 'bg-stone-500')}"></span>
+                    <span class="text-xs font-extrabold uppercase tracking-widest text-orange-400">GeoFleet Delivery Partner</span>
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-extrabold mt-1" th:text="${rider.user.name} + ' • ' + ${rider.vehicleNumber}">Rider</h1>
+                <p class="text-xs text-stone-400 font-mono mt-1"
+                   th:text="'Last Redis Geo Ping: (' + ${rider.lastLat} + ', ' + ${rider.lastLng} + ')'"></p>
+            </div>
+
+            <div class="flex items-center space-x-3">
+                <span class="px-4 py-2 rounded-full text-xs font-extrabold border"
+                      th:classappend="${rider.status.name() == 'ONLINE' ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300' : (rider.status.name() == 'BUSY' ? 'bg-orange-500/15 border-orange-400/40 text-orange-300' : 'bg-white/10 border-white/20 text-stone-300')}"
+                      th:text="'STATUS: ' + ${rider.status}">ONLINE</span>
+
+                <form th:if="${rider.status.name() == 'OFFLINE'}" th:action="@{/rider/status}" method="post">
+                    <input type="hidden" name="targetStatus" value="ONLINE">
+                    <button type="submit" class="bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-extrabold px-5 py-2.5 rounded-2xl shadow-lg transition">
+                        Go ONLINE
+                    </button>
+                </form>
+
+                <form th:if="${rider.status.name() == 'ONLINE'}" th:action="@{/rider/status}" method="post">
+                    <input type="hidden" name="targetStatus" value="OFFLINE">
+                    <button type="submit" class="bg-rose-500 hover:bg-rose-600 text-white text-sm font-extrabold px-5 py-2.5 rounded-2xl shadow-lg transition">
+                        Go OFFLINE
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-white/10 text-xs">
+            <div class="bg-white/5 rounded-2xl p-3.5 border border-white/10">
+                <p class="text-stone-400 font-bold uppercase">Redis Geo Pool</p>
+                <p class="text-sm font-extrabold mt-1 font-mono"
+                   th:classappend="${rider.status.name() == 'ONLINE' ? 'text-emerald-400' : 'text-amber-300'}"
+                   th:text="${rider.status.name() == 'ONLINE' ? 'INDEXED (active_riders)' : 'LOCKED / REMOVED'}">INDEXED</p>
+            </div>
+            <div class="bg-white/5 rounded-2xl p-3.5 border border-white/10">
+                <p class="text-stone-400 font-bold uppercase">Completed Trips</p>
+                <p class="text-lg font-extrabold text-white mt-0.5" th:text="${completedTrips} + ' Deliveries'">0 Deliveries</p>
+            </div>
+            <div class="bg-white/5 rounded-2xl p-3.5 border border-white/10">
+                <p class="text-stone-400 font-bold uppercase">Shift Payout (Est.)</p>
+                <p class="text-lg font-extrabold text-emerald-400 mt-0.5" th:text="'₹' + (${completedTrips} * 45)">₹0</p>
+            </div>
+            <div class="bg-white/5 rounded-2xl p-3.5 border border-white/10">
+                <p class="text-stone-400 font-bold uppercase">Telemetry Transport</p>
+                <p class="text-sm font-extrabold text-orange-300 mt-1 font-mono">GEOADD + SSE Stream</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Assigned delivery mission card with route timeline, navigation links, and status actions -->
+        <section class="bg-white rounded-3xl shadow-sm border border-stone-100 p-6 flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-lg font-extrabold text-stone-900">Active Delivery Mission</h2>
+                    <span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-orange-100 text-orange-700"
+                          th:text="${#lists.size(activeDeliveries)} + ' Active'">0 Active</span>
+                </div>
+
+                <div th:each="d : ${activeDeliveries}" class="border border-orange-200 bg-gradient-to-b from-orange-50/70 to-white rounded-2xl p-5 space-y-4 mb-4 shadow-xs">
+                    <div class="flex justify-between items-center border-b border-orange-100 pb-3">
+                        <div>
+                            <span class="font-mono font-extrabold text-xl text-stone-900" th:text="'Order #' + ${d.id}">#1</span>
+                            <span class="ml-2 text-xs font-extrabold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                                +₹45 Fee
+                            </span>
+                        </div>
+                        <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-orange-500 text-white"
+                              th:text="${d.status}">RIDER_ASSIGNED</span>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 text-[11px] font-extrabold text-center">
+                        <div class="py-1.5 rounded-lg bg-emerald-600 text-white">1. Assigned</div>
+                        <div class="py-1.5 rounded-lg"
+                             th:classappend="${d.status.name() == 'PICKED_UP' ? 'bg-emerald-600 text-white' : 'bg-stone-100 text-stone-400'}">
+                            2. Picked Up
+                        </div>
+                        <div class="py-1.5 rounded-lg bg-stone-100 text-stone-400">3. Delivered</div>
+                    </div>
+
+                    <div class="relative pl-6 space-y-4 border-l-2 border-dashed border-orange-300 ml-2 my-2">
+                        <div class="relative">
+                            <span class="absolute -left-[31px] top-1 w-3.5 h-3.5 rounded-full bg-orange-500 ring-4 ring-orange-100"></span>
+                            <p class="text-[11px] font-extrabold uppercase text-orange-600">Pickup Kitchen</p>
+                            <p class="text-sm font-extrabold text-stone-900" th:text="${d.restaurant.name}">Restaurant</p>
+                            <p class="text-xs text-stone-500" th:text="${d.restaurant.address}">Restaurant Address</p>
+                        </div>
+
+                        <div class="relative">
+                            <span class="absolute -left-[31px] top-1 w-3.5 h-3.5 rounded-full bg-blue-600 ring-4 ring-blue-100"></span>
+                            <p class="text-[11px] font-extrabold uppercase text-blue-600">Customer Drop-off</p>
+                            <p class="text-sm font-extrabold text-stone-900" th:text="${d.customer.name}">Customer Name</p>
+                            <p class="text-xs text-stone-600" th:text="${d.deliveryAddress}">Delivery Address</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 pt-1">
+                        <a th:href="'tel:' + ${d.customer.phone}"
+                           class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-extrabold transition">
+                            Call Customer (<span th:text="${d.customer.phone}">Phone</span>)
+                        </a>
+                        <a th:href="${d.status.name() == 'RIDER_ASSIGNED' ? 'https://www.google.com/maps/dir/?api=1&destination=' + d.restaurant.latitude + ',' + d.restaurant.longitude : 'https://www.google.com/maps/dir/?api=1&destination=' + d.deliveryLat + ',' + d.deliveryLng}"
+                           target="_blank"
+                           class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-extrabold transition">
+                            Navigate Route &nearr;
+                        </a>
+                    </div>
+
+                    <form th:if="${d.status.name() == 'RIDER_ASSIGNED'}"
+                          th:action="@{/rider/deliveries/{id}/status(id=${d.id})}" method="post">
+                        <input type="hidden" name="nextStatus" value="PICKED_UP">
+                        <button type="submit" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-extrabold py-3.5 rounded-xl text-sm shadow-md shadow-orange-100 transition">
+                            Swipe / Confirm Order Picked Up
+                        </button>
+                    </form>
+
+                    <form th:if="${d.status.name() == 'PICKED_UP'}"
+                          th:action="@{/rider/deliveries/{id}/status(id=${d.id})}" method="post">
+                        <input type="hidden" name="nextStatus" value="DELIVERED">
+                        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3.5 rounded-xl text-sm shadow-md shadow-emerald-100 transition">
+                            Complete Delivery &amp; Return to Redis Pool
+                        </button>
+                    </form>
+                </div>
+
+                <div th:if="${#lists.isEmpty(activeDeliveries)}" class="bg-stone-50 border border-dashed border-stone-200 p-8 rounded-2xl text-center space-y-2">
+                    <p class="text-sm font-extrabold text-stone-700">Searching for nearby orders...</p>
+                    <p class="text-xs text-stone-500">Keep status <strong>ONLINE</strong>. Redis <code class="bg-stone-200 px-1.5 py-0.5 rounded">GEOSEARCH</code> automatically assigns orders within 5 km.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- GPS telemetry simulator for manual pings, quick waypoints, and automated route streaming -->
+        <section class="bg-white rounded-3xl shadow-sm border border-stone-100 p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-lg font-extrabold text-stone-900">GPS Telemetry Simulator</h2>
+            </div>
+            <p class="text-xs text-stone-500">Streams smartphone GPS coordinates into Redis <code class="font-mono text-orange-600">GEOADD</code> and live customer SSE maps.</p>
+
+            <!-- Manual coordinate ping form -->
+            <form th:action="@{/rider/location}" method="post" class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold uppercase text-stone-500 mb-1">Latitude</label>
+                    <input id="simLat" type="number" step="any" name="latitude"
+                           th:value="${rider.lastLat != null ? rider.lastLat : 25.4370}" required
+                           class="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl font-mono text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-stone-500 mb-1">Longitude</label>
+                    <input id="simLng" type="number" step="any" name="longitude"
+                           th:value="${rider.lastLng != null ? rider.lastLng : 81.8475}" required
+                           class="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl font-mono text-sm">
+                </div>
+                <button type="submit"
+                        class="col-span-2 bg-stone-900 hover:bg-stone-800 text-white text-sm font-extrabold py-2.5 rounded-xl transition">
+                    Send Single GPS Ping
+                </button>
+            </form>
+
+            <!-- Preset waypoint buttons derived from active delivery or fallback coordinates -->
+            <div class="pt-3 border-t border-stone-100 space-y-2">
+                <p class="text-xs font-extrabold text-stone-400 uppercase tracking-wider">Quick Jump Waypoints</p>
+
+                <div th:if="${!#lists.isEmpty(activeDeliveries)}" th:with="order=${activeDeliveries[0]}" class="grid grid-cols-2 gap-2 text-xs">
+                    <button type="button"
+                            th:onclick="|setCoords(${order.restaurant.latitude}, ${order.restaurant.longitude})|"
+                            class="bg-orange-50 hover:bg-orange-100 text-orange-800 py-2.5 px-3 rounded-xl text-left font-bold border border-orange-200 truncate"
+                            th:text="'1. ' + ${order.restaurant.name}">
+                        1. Pickup Kitchen
+                    </button>
+                    <button type="button"
+                            th:onclick="|setCoords(${order.deliveryLat}, ${order.deliveryLng})|"
+                            class="bg-blue-50 hover:bg-blue-100 text-blue-800 py-2.5 px-3 rounded-xl text-left font-bold border border-blue-200 truncate"
+                            th:text="'2. Drop: ' + ${order.customer.name}">
+                        2. Customer Drop
+                    </button>
+                </div>
+
+                <div th:if="${#lists.isEmpty(activeDeliveries)}" class="grid grid-cols-2 gap-2 text-xs">
+                    <button type="button" onclick="setCoords(25.4358, 81.8464)"
+                            class="bg-orange-50 hover:bg-orange-100 text-orange-800 py-2.5 px-3 rounded-xl text-left font-bold border border-orange-200">
+                        1. Sangam Spice Kitchen
+                    </button>
+                    <button type="button" onclick="setCoords(25.4512, 81.8335)"
+                            class="bg-orange-50 hover:bg-orange-100 text-orange-800 py-2.5 px-3 rounded-xl text-left font-bold border border-orange-200">
+                        2. Civil Lines Bistro
+                    </button>
+                </div>
+            </div>
+
+            <!-- Automated route simulation and real browser GPS sync controls -->
+            <div class="pt-3 border-t border-stone-100 space-y-2">
+                <button id="autoDriveBtn" type="button" onclick="toggleAutoDrive()"
+                        class="w-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-extrabold py-3 rounded-xl shadow-md shadow-orange-100 transition">
+                    Start Automated Route Simulation (2s Pings)
+                </button>
+                <button type="button" onclick="sendRealDeviceGps()"
+                        class="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold py-3 rounded-xl transition">
+                    Send My Real Device GPS Location
+                </button>
+                <p id="simLog" class="text-xs font-mono text-orange-700 font-semibold mt-2"></p>
+            </div>
+        </section>
+    </div>
+
+    <!-- Embedded live fleet map displaying customers, kitchens, and active riders -->
+    <section class="bg-white rounded-3xl shadow-sm border border-stone-100 p-6">
+        <h2 class="text-lg font-extrabold text-stone-900 mb-3">Live Spatial Map (Customers, Restaurants, Kitchens &amp; Riders)</h2>
+        <div th:replace="~{fragments/live-map :: map}"></div>
+    </section>
+</main>
+
+<!-- Interpolates route waypoints and streams periodic or real device GPS pings via REST API -->
+<script th:inline="javascript">
+    function setCoords(lat, lng) {
+        document.getElementById('simLat').value = lat;
+        document.getElementById('simLng').value = lng;
+    }
+
+    const activeRestLat = /*[[${!#lists.isEmpty(activeDeliveries) ? activeDeliveries[0].restaurant.latitude : 25.4358}]]*/ 25.4358;
+    const activeRestLng = /*[[${!#lists.isEmpty(activeDeliveries) ? activeDeliveries[0].restaurant.longitude : 81.8464}]]*/ 81.8464;
+    const activeDropLat = /*[[${!#lists.isEmpty(activeDeliveries) ? activeDeliveries[0].deliveryLat : 25.4448}]]*/ 25.4448;
+    const activeDropLng = /*[[${!#lists.isEmpty(activeDeliveries) ? activeDeliveries[0].deliveryLng : 81.8432}]]*/ 81.8432;
+
+    const waypoints = [];
+    const steps = 6;
+    for (let i = 0; i <= steps; i++) {
+        const ratio = i / steps;
+        waypoints.push([
+            activeRestLat + (activeDropLat - activeRestLat) * ratio,
+            activeRestLng + (activeDropLng - activeRestLng) * ratio
+        ]);
+    }
+
+    let driveTimer = null;
+    let stepIndex = 0;
+
+    function toggleAutoDrive() {
+        const btn = document.getElementById('autoDriveBtn');
+        if (driveTimer) {
+            clearInterval(driveTimer);
+            driveTimer = null;
+            btn.textContent = 'Start Automated Route Simulation (2s Pings)';
+            btn.className = 'w-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-extrabold py-3 rounded-xl shadow-md shadow-orange-100 transition';
+            return;
+        }
+
+        btn.textContent = 'Stop Automated Simulation';
+        btn.className = 'w-full bg-rose-600 hover:bg-rose-700 text-white text-sm font-extrabold py-3 rounded-xl transition';
+
+        const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
+        const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;
+
+        driveTimer = setInterval(async () => {
+            const [lat, lng] = waypoints[stepIndex % waypoints.length];
+            stepIndex++;
+            setCoords(lat, lng);
+
+            const res = await fetch('/api/rider/location', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(csrfToken && csrfHeader ? { [csrfHeader]: csrfToken } : {})
+                },
+                body: JSON.stringify({ latitude: lat, longitude: lng })
+            });
+
+            if (res.ok) {
+                document.getElementById('simLog').textContent =
+                    `Streamed ping #${stepIndex}: (${lat.toFixed(4)}, ${lng.toFixed(4)}) -> Redis GEOADD & SSE`;
+            }
+        }, 2000);
+    }
+
+    function sendRealDeviceGps() {
+        if (!navigator.geolocation) {
+            alert('Geolocation is not supported by your browser.');
+            return;
+        }
+
+        const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
+        const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;
+
+        navigator.geolocation.getCurrentPosition(async (pos) => {
+            const lat = pos.coords.latitude;
+            const lng = pos.coords.longitude;
+            setCoords(lat, lng);
+
+            const res = await fetch('/api/rider/location', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(csrfToken && csrfHeader ? { [csrfHeader]: csrfToken } : {})
+                },
+                body: JSON.stringify({ latitude: lat, longitude: lng })
+            });
+
+            if (res.ok) {
+                document.getElementById('simLog').textContent =
+                    `Real Device GPS synced: (${lat.toFixed(5)}, ${lng.toFixed(5)}) -> Redis GEOADD & SSE`;
+            }
+        }, (err) => {
+            alert('Please allow browser location permission: ' + err.message);
+        });
+    }
+</script>
+</body>
+</html>

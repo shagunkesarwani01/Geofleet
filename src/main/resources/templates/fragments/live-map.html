@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Reusable live fleet map fragment shared across customer, rider, and admin views -->
+<div th:fragment="map" class="space-y-3">
+    <!-- Role color legend and real-time browser GPS status indicator -->
+    <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-orange-100 shadow-sm">
+        <div class="flex flex-wrap items-center gap-4 text-xs font-bold text-stone-700">
+            <span class="flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full bg-blue-600 inline-block"></span> Customer
+            </span>
+            <span class="flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full bg-[#FC8019] inline-block"></span> Restaurant / Kitchen
+            </span>
+            <span class="flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full bg-emerald-600 inline-block"></span> Rider
+            </span>
+        </div>
+        <div id="gps-status" class="text-xs font-semibold text-stone-500">
+            Acquiring live GPS...
+        </div>
+    </div>
+
+    <!-- Interactive Leaflet map mount point -->
+    <div id="live-map" class="w-full h-[520px] rounded-2xl border border-orange-100 shadow-sm z-10"></div>
+
+    <!-- Initializes Leaflet map, streams user GPS updates, and polls active fleet markers -->
+    <script th:inline="javascript">
+        (function () {
+            const map = L.map('live-map').fitWorld();
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap contributors'
+            }).addTo(map);
+
+            const activeMarkers = {};
+            let hasCentered = false;
+            const statusEl = document.getElementById('gps-status');
+
+            const roleColors = {
+                CUSTOMER: '#2563EB',
+                RESTAURANT: '#FC8019',
+                KITCHEN: '#FC8019',
+                RIDER: '#16A34A'
+            };
+
+            function createRoleIcon(role) {
+                const color = roleColors[role] || '#57534E';
+                return L.divIcon({
+                    className: 'custom-role-marker',
+                    html: `<div style="background:${color}; color:white; font-weight:800; font-size:11px; padding:4px 8px; border-radius:9999px; border:2px solid white; box-shadow:0 2px 6px rgba(0,0,0,0.3); white-space:nowrap;">
+                             ${role}
+                           </div>`,
+                    iconSize: [80, 28],
+                    iconAnchor: [40, 14]
+                });
+            }
+
+            // Streams authenticated user's live GPS coordinates to backend with CSRF token
+            if ('geolocation' in navigator) {
+                navigator.geolocation.watchPosition(
+                    (pos) => {
+                        const { latitude: lat, longitude: lng } = pos.coords;
+                        statusEl.textContent = `Live GPS Active (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+                        statusEl.className = 'text-xs font-semibold text-emerald-600';
+
+                        if (!hasCentered) {
+                            map.setView([lat, lng], 15);
+                            hasCentered = true;
+                        }
+
+                        const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
+                        const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;
+
+                        fetch('/api/location/update', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                ...(csrfToken && csrfHeader ? { [csrfHeader]: csrfToken } : {})
+                            },
+                            body: JSON.stringify({ lat, lng })
+                        }).catch(err => console.error('Location push failed:', err));
+                    },
+                    (err) => {
+                        statusEl.textContent = 'GPS Blocked — Viewing Fleet Only';
+                        statusEl.className = 'text-xs font-semibold text-amber-600';
+                        console.warn('GPS error:', err.message);
+                    },
+                    { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
+                );
+            } else {
+                statusEl.textContent = 'Geolocation not supported by browser';
+            }
+
+            // Polls active fleet entities every 3s to sync marker positions and remove offline pins
+            async function refreshFleetMarkers() {
+                try {
+                    const res = await fetch('/api/location/fleet');
+                    if (!res.ok) return;
+
+                    const entities = await res.json();
+                    const seenIds = new Set();
+
+                    entities.forEach(item => {
+                        seenIds.add(item.id);
+                        const latLng = [item.lat, item.lng];
+
+                        if (activeMarkers[item.id]) {
+                            activeMarkers[item.id].setLatLng(latLng);
+                        } else {
+                            const marker = L.marker(latLng, { icon: createRoleIcon(item.role) })
+                                .bindPopup(`<strong>${item.name}</strong><br/><span class="text-xs">${item.role}</span>`)
+                                .addTo(map);
+                            activeMarkers[item.id] = marker;
+                        }
+                    });
+
+                    if (!hasCentered && entities.length > 0) {
+                        const group = L.featureGroup(Object.values(activeMarkers));
+                        map.fitBounds(group.getBounds().pad(0.2));
+                        hasCentered = true;
+                    }
+
+                    Object.keys(activeMarkers).forEach(id => {
+                        if (!seenIds.has(id)) {
+                            map.removeLayer(activeMarkers[id]);
+                            delete activeMarkers[id];
+                        }
+                    });
+                } catch (e) {
+                    console.error('Failed to fetch live fleet:', e);
+                }
+            }
+
+            refreshFleetMarkers();
+            setInterval(refreshFleetMarkers, 3000);
+        })();
+    </script>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<!-- Global head fragment with CSRF meta tags, Tailwind CSS config, and Leaflet assets -->
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}"/>
+    <title th:text="${title} + ' | GeoFleet'">GeoFleet</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                    },
+                    colors: {
+                        swiggy: {
+                            DEFAULT: '#FC8019',
+                            dark: '#E26D0E',
+                            light: '#FFF3E8',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+
+<!-- Sticky top navigation bar with RBAC role links and authenticated user controls -->
+<nav th:fragment="navbar" class="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-orange-100 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        <div class="flex items-center space-x-8">
+            <a th:href="@{/dashboard}" class="flex items-center space-x-2.5 group">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center text-white font-extrabold text-lg shadow-md shadow-orange-200 group-hover:scale-105 transition">
+                    G
+                </div>
+                <div>
+                    <span class="font-extrabold text-xl tracking-tight text-stone-900">Geo<span class="text-orange-500">Fleet</span></span>
+                    <span class="hidden sm:inline-block ml-1.5 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">Express</span>
+                </div>
+            </a>
+
+            <div sec:authorize="isAuthenticated()" class="hidden md:flex items-center space-x-2 text-sm font-semibold">
+                <a sec:authorize="hasRole('CUSTOMER')" th:href="@{/customer/restaurants}"
+                   class="text-stone-600 hover:text-orange-600 hover:bg-orange-50 px-3 py-2 rounded-xl transition">
+                    Explore Food &amp; Orders
+                </a>
+                <a sec:authorize="hasRole('RESTAURANT')" th:href="@{/restaurant/orders}"
+                   class="text-stone-600 hover:text-orange-600 hover:bg-orange-50 px-3 py-2 rounded-xl transition">
+                    Partner Kitchen Board
+                </a>
+                <a sec:authorize="hasRole('RIDER')" th:href="@{/rider/dashboard}"
+                   class="text-stone-600 hover:text-orange-600 hover:bg-orange-50 px-3 py-2 rounded-xl transition">
+                    Delivery Partner Hub
+                </a>
+                <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/fleet}"
+                   class="text-stone-600 hover:text-orange-600 hover:bg-orange-50 px-3 py-2 rounded-xl transition">
+                    Live Fleet Control
+                </a>
+            </div>
+        </div>
+
+        <div sec:authorize="isAuthenticated()" class="flex items-center space-x-4">
+            <div class="text-right hidden sm:block">
+                <div class="text-sm font-bold text-stone-800" th:text="${#authentication.principal.fullName}">User</div>
+
+                <div class="text-[11px] font-bold text-orange-600 tracking-wide"
+                     th:text="${#strings.replace(#authentication.principal.role, 'ROLE_', '')}">CUSTOMER</div>
+            </div>
+            <form th:action="@{/logout}" method="post">
+                <button type="submit"
+                        class="text-xs font-bold text-stone-700 hover:text-orange-600 bg-stone-100 hover:bg-orange-50 border border-stone-200 hover:border-orange-200 px-3.5 py-2 rounded-xl transition">
+                    Logout
+                </button>
+            </form>
+        </div>
+    </div>
+</nav>
+
+<!-- Global alert fragment rendering authentication query params and flash messages -->
+<div th:fragment="alerts" class="space-y-3 mb-4">
+    <div th:if="${param.error}" class="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium">
+        Invalid email or password. Please try again.
+    </div>
+    <div th:if="${param.logout}" class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm font-medium">
+        You have been logged out successfully.
+    </div>
+    <div th:if="${error}" th:text="${error}" class="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium"></div>
+    <div th:if="${success}" th:text="${success}" class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm font-medium"></div>
+</div>
+
+</body>
+</html>

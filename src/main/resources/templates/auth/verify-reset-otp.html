@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Verify Reset OTP')}"></head>
+<body class="bg-[#F8F9FA] min-h-screen flex flex-col font-sans">
+
+<!-- Shared navigation bar and global flash alerts -->
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+<div th:replace="~{fragments/layout :: alerts}"></div>
+
+<main class="flex-grow flex items-center justify-center px-4 py-10">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-xl shadow-stone-200/70 overflow-hidden border border-stone-100">
+        <!-- Header banner for Step 2 with live Redis TTL countdown badge -->
+        <div class="bg-gradient-to-r from-stone-900 to-stone-800 px-8 py-6 text-white flex items-center justify-between">
+            <div>
+                <span class="text-xs font-extrabold uppercase tracking-widest text-orange-400">Step 2 of 3 • Redis OTP</span>
+                <h1 class="text-2xl font-extrabold mt-0.5">Verify Reset OTP</h1>
+            </div>
+            <span id="ttlBadge"
+                  th:attr="data-ttl=${ttlSeconds != null ? ttlSeconds : 300}"
+                  class="text-xs font-mono font-bold bg-white/10 px-3 py-1 rounded-full text-emerald-300 transition-colors">
+                TTL: 05:00
+            </span>
+        </div>
+
+        <div class="p-8">
+            <!-- Status banners for OTP dispatch confirmation or verification failure -->
+            <div th:if="${successMessage}"
+                 class="flex items-center gap-3 bg-emerald-50 text-emerald-800 text-sm font-semibold p-3.5 rounded-2xl mb-4 border border-emerald-200">
+                <span class="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-extrabold shrink-0">✓</span>
+                <span th:text="${successMessage}"></span>
+            </div>
+            <div th:if="${errorMessage}"
+                 class="flex items-center gap-3 bg-rose-50 text-rose-800 text-sm font-semibold p-3.5 rounded-2xl mb-4 border border-rose-200">
+                <span class="w-6 h-6 rounded-full bg-rose-600 text-white flex items-center justify-center text-xs font-extrabold shrink-0">✕</span>
+                <span th:text="${errorMessage}"></span>
+            </div>
+
+            <p class="text-sm text-stone-600 mb-5">
+                Enter the 6-digit verification code sent to <strong class="text-stone-900" th:text="${email}"></strong>.
+            </p>
+
+            <!-- Demo reset OTP display banner when mock mode is enabled -->
+            <div th:if="${mockOtp}"
+                 class="bg-orange-50 border border-orange-200 text-orange-900 p-3.5 rounded-2xl mb-5 text-sm flex items-center justify-between">
+                <span class="font-bold text-xs uppercase tracking-wider">Demo Reset OTP:</span>
+                <span class="font-mono text-xl font-extrabold tracking-widest text-orange-600" th:text="${mockOtp}"></span>
+            </div>
+
+            <!-- OTP verification form to validate code and issue one-time reset token -->
+            <form th:action="@{/verify-reset-otp}" method="post" class="space-y-4">
+                <input type="hidden" name="email" th:value="${email}">
+
+                <div>
+                    <label class="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">6-Digit OTP</label>
+                    <input type="text" name="otp" maxlength="6" required autofocus placeholder="••••••"
+                           class="w-full px-4 py-3 border border-stone-200 rounded-xl font-mono text-center text-2xl font-extrabold tracking-[0.4em] focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                </div>
+
+                <button type="submit"
+                        class="w-full bg-orange-500 hover:bg-orange-600 text-white text-base font-extrabold py-3.5 rounded-xl shadow-lg shadow-orange-200 transition">
+                    VERIFY OTP &rarr;
+                </button>
+            </form>
+
+            <!-- Resend recovery OTP trigger to reset the Redis TTL key -->
+            <form th:action="@{/forgot-password}" method="post" class="mt-5 text-center">
+                <input type="hidden" name="email" th:value="${email}">
+                <button type="submit" class="text-sm font-bold text-orange-600 hover:text-orange-700 hover:underline">
+                    Didn't receive code? Resend OTP
+                </button>
+            </form>
+        </div>
+    </div>
+</main>
+
+<!-- Syncs and decrements the backend Redis TTL badge every second -->
+<script>
+    (function () {
+        const badge = document.getElementById('ttlBadge');
+        if (!badge) return;
+
+        let remaining = parseInt(badge.dataset.ttl || '300', 10);
+
+        function renderTtl() {
+            if (remaining <= 0) {
+                badge.textContent = 'TTL: EXPIRED';
+                badge.classList.remove('text-emerald-300', 'text-amber-300');
+                badge.classList.add('text-rose-400', 'bg-rose-500/20');
+                return;
+            }
+            const mins = String(Math.floor(remaining / 60)).padStart(2, '0');
+            const secs = String(remaining % 60).padStart(2, '0');
+            badge.textContent = `TTL: ${mins}:${secs}`;
+
+            if (remaining <= 60) {
+                badge.classList.remove('text-emerald-300');
+                badge.classList.add('text-amber-300');
+            }
+            remaining--;
+        }
+
+        renderTtl();
+        setInterval(renderTtl, 1000);
+    })();
+</script>
+</body>
+</html>

@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Order Food Online')}"></head>
+<body class="bg-[#F8F9FA] min-h-screen font-sans">
+
+<!-- Shared navigation bar and global flash alerts -->
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+<div th:replace="~{fragments/layout :: alerts}"></div>
+
+<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
+
+    <!-- Active order banner with quick link to live SSE rider tracking -->
+    <section th:if="${activeOrder != null}"
+             class="bg-gradient-to-r from-stone-900 via-stone-900 to-stone-800 text-white rounded-3xl p-6 sm:p-7 shadow-xl border border-stone-700/70 flex flex-wrap items-center justify-between gap-5">
+        <div class="space-y-1.5">
+            <div class="flex items-center gap-2.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+                <span class="text-xs font-extrabold uppercase tracking-widest text-orange-400">Live Order In Progress</span>
+                <span class="font-mono text-xs font-extrabold bg-white/10 px-2.5 py-0.5 rounded-full text-stone-200"
+                      th:text="'Order #' + ${activeOrder.id}">#4</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-extrabold" th:text="${activeOrder.restaurant.name}">Restaurant</h2>
+            <p class="text-xs sm:text-sm text-stone-300">
+                Status:
+                <span class="font-extrabold text-emerald-300" th:text="${activeOrder.status}">PICKED_UP</span>
+                <span class="mx-2 text-stone-600">&bull;</span>
+                <span th:text="${activeOrder.rider != null ? 'Rider: ' + activeOrder.rider.user.name + ' (' + activeOrder.rider.vehicleNumber + ')' : 'Matching nearest rider via Redis Geo...'}">
+                    Rider info
+                </span>
+            </p>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <a th:href="@{/customer/orders/{id}/track(id=${activeOrder.id})}"
+               class="bg-orange-500 hover:bg-orange-600 text-white text-sm font-extrabold px-6 py-3.5 rounded-2xl shadow-lg shadow-orange-950/50 transition">
+                Track Rider Live &rarr;
+            </a>
+        </div>
+    </section>
+
+    <!-- Hero banner displaying active customer GPS coordinates -->
+    <section class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-orange-500 via-orange-600 to-amber-500 text-white p-8 sm:p-10 shadow-xl shadow-orange-200/60">
+        <div class="flex flex-wrap items-center justify-between gap-6">
+            <div class="max-w-2xl">
+                <span class="inline-block bg-white/20 backdrop-blur text-xs font-extrabold uppercase tracking-widest px-3 py-1 rounded-full mb-3">
+                    30-Min Express Fleet Dispatch
+                </span>
+                <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+                    Hot meals from top kitchens, tracked live to your doorstep.
+                </h1>
+                <p class="text-orange-100 text-sm sm:text-base mt-2">
+                    Powered by Redis Geospatial 5 km instant rider matching &amp; zero-latency SSE live map telemetry.
+                </p>
+            </div>
+
+            <div class="bg-black/20 backdrop-blur-xs border border-white/20 rounded-2xl p-4 text-xs space-y-1">
+                <p class="uppercase font-extrabold tracking-wider text-orange-100">Active Delivery Zone</p>
+                <p id="heroZoneTitle" class="font-extrabold text-sm text-white">Detecting Live GPS...</p>
+                <p id="heroGpsCoords" class="font-mono text-orange-100"
+                   th:text="'GPS: (' + ${customerLat} + ', ' + ${customerLng} + ')'">GPS</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Restaurant directory with live search filter and Haversine distance/ETA cards -->
+    <section>
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+            <div>
+                <h2 class="text-2xl font-extrabold text-stone-900">Top Restaurants Near You</h2>
+                <p class="text-xs text-stone-500 mt-0.5">Distances &amp; ETAs computed dynamically from your GPS coordinates</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+                <input id="restaurantSearchInput" type="text" oninput="filterRestaurants()"
+                       placeholder="Search kitchens or locations..."
+                       class="w-full sm:w-72 px-4 py-2.5 bg-white border border-stone-200 rounded-2xl text-sm font-semibold text-stone-800 shadow-2xs focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                <span class="text-xs font-extrabold text-emerald-700 bg-emerald-50 px-3.5 py-2.5 rounded-2xl border border-emerald-200"
+                      th:text="${#lists.size(restaurants)} + ' Kitchens Open'">0 Open</span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+            <div th:each="rest, iter : ${restaurants}"
+                 th:attr="data-name=${rest.name}, data-address=${rest.address}, data-lat=${rest.latitude}, data-lng=${rest.longitude}"
+                 class="restaurant-card group bg-white rounded-3xl shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-200 border border-stone-100 overflow-hidden flex flex-col justify-between">
+                <div>
+                    <div th:classappend="${iter.even} ? 'from-amber-500 to-orange-600' : 'from-orange-500 to-rose-500'"
+                         class="h-36 bg-gradient-to-br p-5 flex flex-col justify-between text-white relative">
+                        <div class="flex justify-between items-center">
+                            <span class="bg-white text-emerald-700 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shadow-xs">
+                                &bull; OPEN NOW
+                            </span>
+                            <span class="eta-badge bg-black/30 backdrop-blur-xs text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">
+                                20-25 MINS
+                            </span>
+                        </div>
+                        <div>
+                            <p class="text-xs font-extrabold uppercase tracking-wider text-orange-100">FREE EXPRESS DELIVERY</p>
+                            <p class="text-lg font-extrabold tracking-tight drop-shadow-xs">Flat 20% OFF on Orders</p>
+                        </div>
+                    </div>
+
+                    <div class="p-6">
+                        <div class="flex items-start justify-between gap-2">
+                            <h3 class="text-xl font-extrabold text-stone-900 group-hover:text-orange-600 transition"
+                                th:text="${rest.name}">Restaurant</h3>
+                            <span class="inline-flex items-center bg-emerald-600 text-white text-xs font-extrabold px-2 py-0.5 rounded-lg">
+                                4.5 &#9733;
+                            </span>
+                        </div>
+                        <p class="text-sm text-stone-500 mt-1.5" th:text="${rest.address}">Address</p>
+
+                        <div class="mt-3 pt-3 border-t border-stone-100 flex items-center justify-between text-xs font-bold">
+                            <span class="text-emerald-600 flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
+                                Live SSE Tracking
+                            </span>
+                            <span class="distance-pill font-mono text-stone-600 bg-stone-100 px-2.5 py-0.5 rounded-full">
+                                Calculating km...
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="px-6 pb-6">
+                    <a th:href="@{/customer/restaurants/{id}(id=${rest.id})}"
+                       class="block text-center bg-orange-500 hover:bg-orange-600 text-white text-sm font-extrabold py-3 rounded-2xl shadow-md shadow-orange-100 transition">
+                        Browse Menu &amp; Order &rarr;
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Embedded Leaflet map showing customer, kitchens, and active riders -->
+    <section class="bg-white rounded-3xl shadow-sm border border-stone-100 p-6">
+        <div class="mb-4">
+            <h2 class="text-xl font-extrabold text-stone-900">Live Area Map (Your GPS, Kitchens &amp; Active Riders)</h2>
+            <p class="text-xs text-stone-500 mt-0.5">Real-time view of nearby partner restaurants and active delivery fleet.</p>
+        </div>
+        <div th:replace="~{fragments/live-map :: map}"></div>
+    </section>
+
+    <!-- Customer order history table with live tracking, reorder, and cancel actions -->
+    <section>
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-xl font-extrabold text-stone-900">Your Recent Orders</h2>
+            <span class="text-xs font-bold text-stone-400" th:text="${#lists.size(orders)} + ' Total Orders'">0 Orders</span>
+        </div>
+
+        <div class="bg-white rounded-3xl shadow-sm border border-stone-100 overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-stone-100 text-sm">
+                    <thead class="bg-orange-50/60 text-stone-600 uppercase text-xs font-extrabold">
+                    <tr>
+                        <th class="px-6 py-4 text-left">Order</th>
+                        <th class="px-6 py-4 text-left">Kitchen &amp; Items</th>
+                        <th class="px-6 py-4 text-left">Amount</th>
+                        <th class="px-6 py-4 text-left">Live Status</th>
+                        <th class="px-6 py-4 text-left">Delivery Partner</th>
+                        <th class="px-6 py-4 text-right">Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody class="divide-y divide-stone-100">
+                    <tr th:each="o : ${orders}" class="hover:bg-orange-50/30 transition">
+                        <td class="px-6 py-4 font-mono font-extrabold text-stone-900" th:text="'#' + ${o.id}">#1</td>
+                        <td class="px-6 py-4">
+                            <p class="font-bold text-stone-900" th:text="${o.restaurant.name}">Restaurant</p>
+                            <p class="text-xs text-stone-500 mt-0.5">
+                                <span th:each="item, stat : ${o.items}"
+                                      th:text="${item.quantity} + '× ' + ${item.menuItem.name} + (${!stat.last} ? ', ' : '')"></span>
+                            </p>
+                        </td>
+                        <td class="px-6 py-4 font-extrabold text-stone-900" th:text="'₹' + ${o.totalAmount}">₹0.00</td>
+                        <td class="px-6 py-4">
+                            <span th:classappend="${o.status.name() == 'DELIVERED' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : (o.status.name() == 'CANCELLED' ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-orange-100 text-orange-800')}"
+                                  class="px-3 py-1 rounded-full text-xs font-extrabold"
+                                  th:text="${o.status}">PLACED</span>
+                        </td>
+                        <td class="px-6 py-4 text-stone-600 font-medium"
+                            th:text="${o.rider != null ? o.rider.user.name + ' (' + o.rider.vehicleNumber + ')' : 'Awaiting Dispatch'}"></td>
+                        <td class="px-6 py-4 text-right space-x-2 whitespace-nowrap">
+                            <a th:href="@{/customer/orders/{id}/track(id=${o.id})}"
+                               class="inline-block bg-orange-500 hover:bg-orange-600 text-white text-xs font-extrabold px-4 py-2 rounded-xl shadow-xs transition">
+                                Track Live Map
+                            </a>
+                            <a th:if="${o.status.name() == 'DELIVERED'}"
+                               th:href="@{/customer/restaurants/{id}(id=${o.restaurant.id})}"
+                               class="inline-block bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-extrabold px-3 py-2 rounded-xl border border-stone-200 transition">
+                                Reorder
+                            </a>
+                            <form th:if="${o.status.isCancellable()}"
+                                  th:action="@{/customer/orders/{id}/cancel(id=${o.id})}" method="post" class="inline">
+                                <button type="submit"
+                                        class="bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold px-3 py-2 rounded-xl border border-rose-200 transition">
+                                    Cancel
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(orders)}">
+                        <td colspan="6" class="px-6 py-10 text-center text-stone-400 font-medium">
+                            No orders yet. Pick a restaurant above to place your first order!
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</main>
+
+<!-- Computes Haversine distances/ETAs from live GPS and filters restaurant cards -->
+<script th:inline="javascript">
+    let custLat = /*[[${customerLat}]]*/ 25.4448;
+    let custLng = /*[[${customerLng}]]*/ 81.8432;
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+        const R = 6371;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                  Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                  Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    function updateDistancesAndHero(lat, lng, isLive) {
+        document.getElementById('heroZoneTitle').textContent = isLive
+            ? 'Live Browser GPS Active'
+            : 'Civil Lines, Prayagraj (Default Zone)';
+        document.getElementById('heroGpsCoords').textContent = `GPS: (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+
+        document.querySelectorAll('.restaurant-card').forEach(card => {
+            const rLat = parseFloat(card.dataset.lat);
+            const rLng = parseFloat(card.dataset.lng);
+            if (!isNaN(rLat) && !isNaN(rLng)) {
+                const dist = haversineKm(lat, lng, rLat, rLng);
+                const mins = Math.max(15, Math.round(12 + dist * 5));
+                card.querySelector('.distance-pill').textContent = `${dist.toFixed(1)} km away`;
+                card.querySelector('.eta-badge').textContent = `${mins}-${mins + 5} MINS`;
+            }
+        });
+    }
+
+    updateDistancesAndHero(custLat, custLng, false);
+
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                custLat = pos.coords.latitude;
+                custLng = pos.coords.longitude;
+                updateDistancesAndHero(custLat, custLng, true);
+            },
+            () => {
+                updateDistancesAndHero(custLat, custLng, false);
+            },
+            { enableHighAccuracy: true, timeout: 5000 }
+        );
+    }
+
+    function filterRestaurants() {
+        const q = document.getElementById('restaurantSearchInput').value.toLowerCase().trim();
+        document.querySelectorAll('.restaurant-card').forEach(card => {
+            const name = (card.dataset.name || '').toLowerCase();
+            const addr = (card.dataset.address || '').toLowerCase();
+            card.classList.toggle('hidden', !(name.includes(q) || addr.includes(q)));
+        });
+    }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Register')}"></head>
+<body class="bg-[#F8F9FA] min-h-screen flex flex-col font-sans">
+
+<!-- Shared navigation bar and global flash alerts -->
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+<div th:replace="~{fragments/layout :: alerts}"></div>
+
+<main class="flex-grow flex items-center justify-center px-4 py-8">
+    <div class="bg-white w-full max-w-4xl rounded-3xl shadow-xl shadow-stone-200/80 overflow-hidden border border-stone-100 grid grid-cols-1 lg:grid-cols-12">
+
+        <!-- Left dark panel outlining Redis TTL onboarding and security flow -->
+        <div class="lg:col-span-4 bg-gradient-to-br from-stone-900 via-stone-900 to-stone-800 text-white p-8 flex flex-col justify-between">
+            <div class="space-y-4">
+                <span class="inline-block text-xs font-extrabold uppercase tracking-widest bg-orange-500/20 text-orange-300 border border-orange-500/30 px-3.5 py-1.5 rounded-full">
+                    Redis TTL Onboarding
+                </span>
+                <h1 class="text-2xl sm:text-3xl font-extrabold leading-tight">Create your GeoFleet account.</h1>
+                <p class="text-sm text-stone-300 leading-relaxed">
+                    Accounts are provisioned in pending state until verified via a 5-minute ephemeral Redis OTP.
+                </p>
+            </div>
+
+            <div class="space-y-3.5 pt-8 border-t border-stone-800 mt-8 text-sm text-stone-200">
+                <div class="flex items-start gap-3">
+                    <span class="text-orange-400 font-extrabold">01</span>
+                    <span>BCrypt salted password hashing before persistence.</span>
+                </div>
+                <div class="flex items-start gap-3">
+                    <span class="text-orange-400 font-extrabold">02</span>
+                    <span>6-digit OTP stored in Redis with automatic 300s expiry.</span>
+                </div>
+                <div class="flex items-start gap-3">
+                    <span class="text-orange-400 font-extrabold">03</span>
+                    <span>Role-isolated dashboards for Customer, Restaurant &amp; Rider.</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right registration form bound to RegisterRequestDto -->
+        <form th:action="@{/register}" th:object="${registerRequest}" method="post" class="lg:col-span-8 p-8 sm:p-10 space-y-5">
+            <!-- Role selector cards synced with hidden Spring MVC select field -->
+            <div>
+                <label class="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-2">Join GeoFleet As</label>
+
+                <select id="roleSelect" th:field="*{role}" class="hidden">
+                    <option th:each="r : ${roles}" th:value="${r}" th:text="${r}"></option>
+                </select>
+
+                <div class="grid grid-cols-3 gap-3">
+                    <button type="button" data-role="ROLE_CUSTOMER" onclick="selectRole('ROLE_CUSTOMER')"
+                            class="role-card p-3.5 rounded-2xl border-2 text-left transition">
+                        <div class="text-sm font-extrabold text-stone-900">Customer</div>
+                        <div class="text-xs text-stone-500 mt-0.5">Order &amp; track</div>
+                    </button>
+                    <button type="button" data-role="ROLE_RESTAURANT" onclick="selectRole('ROLE_RESTAURANT')"
+                            class="role-card p-3.5 rounded-2xl border-2 text-left transition">
+                        <div class="text-sm font-extrabold text-stone-900">Restaurant</div>
+                        <div class="text-xs text-stone-500 mt-0.5">Manage kitchen</div>
+                    </button>
+                    <button type="button" data-role="ROLE_RIDER" onclick="selectRole('ROLE_RIDER')"
+                            class="role-card p-3.5 rounded-2xl border-2 text-left transition">
+                        <div class="text-sm font-extrabold text-stone-900">Rider</div>
+                        <div class="text-xs text-stone-500 mt-0.5">Deliver &amp; earn</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Core user identity inputs with Bean Validation error messages -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">Full Name</label>
+                    <input type="text" th:field="*{name}" required placeholder="Enter your full name"
+                           class="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl text-base focus:bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                    <p class="text-xs text-rose-600 mt-1" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
+                </div>
+                <div>
+                    <label class="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">Phone Number</label>
+                    <input type="text" th:field="*{phone}" required placeholder="9876543210"
+                           class="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl text-base focus:bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                    <p class="text-xs text-rose-600 mt-1" th:if="${#fields.hasErrors('phone')}" th:errors="*{phone}"></p>
+                </div>
+            </div>
+
+            <!-- Account credentials inputs -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">Email Address</label>
+                    <input type="email" th:field="*{email}" required placeholder="you@example.com"
+                           class="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl text-base focus:bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                    <p class="text-xs text-rose-600 mt-1" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></p>
+                </div>
+                <div>
+                    <label class="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">Password</label>
+                    <input type="password" th:field="*{password}" required placeholder="Min 6 characters"
+                           class="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl text-base focus:bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                    <p class="text-xs text-rose-600 mt-1" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></p>
+                </div>
+            </div>
+
+            <!-- Conditional restaurant storefront and coordinates section -->
+            <div id="restaurantFields" class="hidden space-y-3 p-4 bg-orange-50/80 rounded-2xl border border-orange-200">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-orange-800">Restaurant Storefront Details</h2>
+                    <button type="button" onclick="fillCurrentGps()"
+                            class="text-xs font-extrabold text-orange-700 bg-white px-3 py-1 rounded-lg border border-orange-200 hover:bg-orange-100">
+                        Use Current GPS
+                    </button>
+                </div>
+                <input type="text" th:field="*{restaurantName}" placeholder="Restaurant Name (e.g. Sangam Spice Kitchen)"
+                       class="w-full px-3.5 py-2.5 border border-orange-200 rounded-xl bg-white text-base">
+                <input type="text" th:field="*{restaurantAddress}" placeholder="Full Street Address"
+                       class="w-full px-3.5 py-2.5 border border-orange-200 rounded-xl bg-white text-base">
+                <div class="grid grid-cols-2 gap-3">
+                    <input id="restLatInput" type="number" step="any" th:field="*{restaurantLat}" placeholder="Latitude (25.4358)"
+                           class="w-full px-3.5 py-2.5 border border-orange-200 rounded-xl bg-white text-base font-mono">
+                    <input id="restLngInput" type="number" step="any" th:field="*{restaurantLng}" placeholder="Longitude (81.8464)"
+                           class="w-full px-3.5 py-2.5 border border-orange-200 rounded-xl bg-white text-base font-mono">
+                </div>
+            </div>
+
+            <!-- Conditional delivery rider vehicle registration section -->
+            <div id="riderFields" class="hidden space-y-3 p-4 bg-emerald-50/80 rounded-2xl border border-emerald-200">
+                <h2 class="text-xs font-extrabold uppercase tracking-wider text-emerald-800">Delivery Fleet Partner Details</h2>
+                <input type="text" th:field="*{vehicleNumber}" placeholder="Vehicle Number (e.g. UP70-AB-1234)"
+                       class="w-full px-3.5 py-2.5 border border-emerald-200 rounded-xl bg-white text-base font-mono">
+            </div>
+
+            <button type="submit"
+                    class="w-full bg-orange-500 hover:bg-orange-600 text-white text-base font-extrabold py-3.5 rounded-xl shadow-lg shadow-orange-200 transition">
+                REGISTER &amp; GET OTP &rarr;
+            </button>
+
+            <p class="text-center text-sm sm:text-base text-stone-600 pt-1">
+                Already have an account? <a th:href="@{/login}" class="text-orange-600 font-extrabold hover:underline">Sign in</a>
+            </p>
+        </form>
+    </div>
+</main>
+
+<!-- Handles visual role card selection and browser geolocation autofill -->
+<script>
+    function selectRole(roleValue) {
+        const select = document.getElementById('roleSelect');
+        select.value = roleValue;
+
+        document.querySelectorAll('.role-card').forEach(card => {
+            const active = card.dataset.role === roleValue;
+            card.classList.toggle('border-orange-500', active);
+            card.classList.toggle('bg-orange-50/60', active);
+            card.classList.toggle('border-stone-200', !active);
+            card.classList.toggle('bg-stone-50/50', !active);
+        });
+
+        document.getElementById('restaurantFields').classList.toggle('hidden', roleValue !== 'ROLE_RESTAURANT');
+        document.getElementById('riderFields').classList.toggle('hidden', roleValue !== 'ROLE_RIDER');
+    }
+
+    function fillCurrentGps() {
+        if ('geolocation' in navigator) {
+            navigator.geolocation.getCurrentPosition(pos => {
+                document.getElementById('restLatInput').value = pos.coords.latitude.toFixed(6);
+                document.getElementById('restLngInput').value = pos.coords.longitude.toFixed(6);
+            });
+        }
+    }
+
+    selectRole(document.getElementById('roleSelect').value || 'ROLE_CUSTOMER');
+</script>
+</body>
+</html>

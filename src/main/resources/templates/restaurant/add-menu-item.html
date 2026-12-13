@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Add New Dish')}"></head>
+<body class="bg-[#F8F9FA] min-h-screen font-sans">
+
+<!-- Shared navigation bar and global flash alerts -->
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+<div th:replace="~{fragments/layout :: alerts}"></div>
+
+<main class="max-w-2xl mx-auto px-4 sm:px-6 py-10">
+    <!-- Back navigation link to restaurant kitchen dashboard -->
+    <div class="mb-6">
+        <a th:href="@{/restaurant/orders}"
+           class="inline-flex items-center text-xs font-extrabold text-stone-500 hover:text-orange-600 transition">
+            &larr; Back to Kitchen Board
+        </a>
+    </div>
+
+    <div class="bg-white rounded-3xl shadow-sm border border-stone-100 overflow-hidden">
+        <!-- Header banner displaying active partner restaurant name -->
+        <div class="bg-gradient-to-r from-stone-900 to-stone-800 text-white p-6 sm:p-8">
+            <span class="text-xs font-extrabold uppercase tracking-widest text-orange-400"
+                  th:text="${restaurant != null ? restaurant.name : 'Partner Kitchen'}">Kitchen</span>
+            <h1 class="text-2xl font-extrabold mt-1">Add New Menu Dish</h1>
+            <p class="text-xs text-stone-300 mt-1">Publish a new dish directly to your live GeoFleet storefront.</p>
+        </div>
+
+        <!-- Multipart menu item creation form bound to MenuItemRequestDto -->
+        <form th:action="@{/restaurant/menu}" th:object="${menuItemRequest}" method="post"
+              enctype="multipart/form-data" class="p-6 sm:p-8 space-y-5">
+
+            <!-- Dish name input with Bean Validation error feedback -->
+            <div>
+                <label class="block text-xs font-extrabold uppercase tracking-wider text-stone-500 mb-1.5">
+                    Dish Name *
+                </label>
+                <input type="text" th:field="*{name}" required placeholder="e.g., Paneer Tikka Masala"
+                       class="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-2xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                <p th:if="${#fields.hasErrors('name')}" th:errors="*{name}"
+                   class="text-xs font-bold text-rose-600 mt-1"></p>
+            </div>
+
+            <!-- Dish price input in INR with decimal validation -->
+            <div>
+                <label class="block text-xs font-extrabold uppercase tracking-wider text-stone-500 mb-1.5">
+                    Price (₹) *
+                </label>
+                <input type="number" step="0.01" min="1" th:field="*{price}" required placeholder="e.g., 249.00"
+                       class="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-2xl font-mono text-sm font-bold focus:bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                <p th:if="${#fields.hasErrors('price')}" th:errors="*{price}"
+                   class="text-xs font-bold text-rose-600 mt-1"></p>
+            </div>
+
+            <!-- Optional dish description textarea -->
+            <div>
+                <label class="block text-xs font-extrabold uppercase tracking-wider text-stone-500 mb-1.5">
+                    Short Description
+                </label>
+                <textarea th:field="*{description}" rows="3"
+                          placeholder="Chargrilled cottage cheese cubes simmered in rich tomato-cashew gravy..."
+                          class="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-2xl text-sm font-medium focus:bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none"></textarea>
+            </div>
+
+            <!-- Multipart image upload input for dish thumbnail -->
+            <div>
+                <label class="block text-xs font-extrabold uppercase tracking-wider text-stone-500 mb-1.5">
+                    Dish Photo (Optional)
+                </label>
+                <input type="file" name="imageFile" accept="image/*"
+                       class="w-full text-xs text-stone-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-orange-50 file:text-orange-600 hover:file:bg-orange-100">
+            </div>
+
+            <!-- Form cancel and submit action buttons -->
+            <div class="pt-4 flex items-center justify-end gap-3 border-t border-stone-100">
+                <a th:href="@{/restaurant/orders}"
+                   class="px-5 py-3 rounded-2xl text-xs font-extrabold text-stone-600 bg-stone-100 hover:bg-stone-200 transition">
+                    Cancel
+                </a>
+                <button type="submit"
+                        class="px-6 py-3 rounded-2xl text-sm font-extrabold text-white bg-orange-500 hover:bg-orange-600 shadow-lg shadow-orange-200 transition">
+                    Publish Dish to Menu
+                </button>
+            </div>
+        </form>
+    </div>
+</main>
+
+</body>
+</html>

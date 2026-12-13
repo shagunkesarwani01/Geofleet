@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Sign In')}"></head>
+<body class="bg-[#F8F9FA] min-h-screen flex flex-col font-sans">
+
+<!-- Shared navigation bar and global flash alerts -->
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+<div th:replace="~{fragments/layout :: alerts}"></div>
+
+<main class="flex-grow flex items-center justify-center px-4 py-8">
+    <div class="bg-white w-full max-w-4xl rounded-3xl shadow-xl shadow-stone-200/80 overflow-hidden border border-stone-100 grid grid-cols-1 lg:grid-cols-12">
+
+        <!-- Left dark panel highlighting GeoFleet backend engineering pillars -->
+        <div class="lg:col-span-5 bg-gradient-to-br from-stone-900 via-stone-900 to-stone-800 text-white p-8 flex flex-col justify-between">
+            <div class="space-y-4">
+                <span class="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest bg-orange-500/20 text-orange-300 border border-orange-500/30 px-3.5 py-1.5 rounded-full">
+                    <span class="w-2 h-2 rounded-full bg-orange-400 animate-pulse"></span>
+                    Hyperlocal Dispatch Engine
+                </span>
+                <h1 class="text-2xl sm:text-3xl font-extrabold leading-tight">
+                    Hot meals, matched in milliseconds.
+                </h1>
+                <p class="text-sm text-stone-300 leading-relaxed">
+                    Sign in to order live, manage restaurant prep queues, or stream real-time rider telemetry.
+                </p>
+            </div>
+
+            <div class="space-y-3 pt-8 border-t border-stone-800 mt-8 text-sm">
+                <div class="bg-white/5 border border-white/10 rounded-2xl px-4 py-3">
+                    <p class="text-xs font-extrabold uppercase text-emerald-400">Redis Geospatial</p>
+                    <p class="text-stone-200 font-medium mt-0.5">Sub-millisecond 5 km nearest rider lookup</p>
+                </div>
+                <div class="bg-white/5 border border-white/10 rounded-2xl px-4 py-3">
+                    <p class="text-xs font-extrabold uppercase text-sky-400">Spring Security + SSE</p>
+                    <p class="text-stone-200 font-medium mt-0.5">RBAC session protection &amp; live push tracking</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right authentication panel -->
+        <div class="lg:col-span-7 p-8 sm:p-10">
+            <div class="mb-6">
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-stone-900">Welcome back</h2>
+                <p class="text-sm text-stone-500 mt-1">Enter your credentials or use a one-click role account below.</p>
+            </div>
+
+            <!-- Session, flash, and Spring Security authentication status banners -->
+            <div th:if="${successMessage}"
+                 class="flex items-center gap-3 bg-emerald-50 text-emerald-800 text-sm font-semibold p-3.5 rounded-2xl mb-4 border border-emerald-200">
+                <span class="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-extrabold shrink-0">✓</span>
+                <span th:text="${successMessage}"></span>
+            </div>
+            <div th:if="${errorMessage}"
+                 class="flex items-center gap-3 bg-rose-50 text-rose-800 text-sm font-semibold p-3.5 rounded-2xl mb-4 border border-rose-200">
+                <span class="w-6 h-6 rounded-full bg-rose-600 text-white flex items-center justify-center text-xs font-extrabold shrink-0">✕</span>
+                <span th:text="${errorMessage}"></span>
+            </div>
+            <div th:if="${param.error}"
+                 class="flex items-center gap-3 bg-rose-50 text-rose-800 text-sm font-semibold p-3.5 rounded-2xl mb-4 border border-rose-200">
+                <span class="w-6 h-6 rounded-full bg-rose-600 text-white flex items-center justify-center text-xs font-extrabold shrink-0">✕</span>
+                <span>Invalid email/password, account suspended, or OTP verification pending.</span>
+            </div>
+            <div th:if="${param.logout != null}" id="logoutAlert"
+                 class="flex items-center gap-3 bg-orange-50 text-orange-800 text-sm font-semibold p-3.5 rounded-2xl mb-4 border border-orange-200">
+                <span class="w-6 h-6 rounded-full bg-orange-500 text-white flex items-center justify-center text-xs font-extrabold shrink-0">✓</span>
+                <span>You have been logged out securely.</span>
+            </div>
+
+            <!-- Spring Security login form -->
+            <form th:action="@{/login}" method="post" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">Email Address</label>
+                    <input id="emailInput" type="email" name="email" required placeholder="you@example.com"
+                           class="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl text-base font-medium focus:bg-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 focus:outline-none transition">
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-xs font-extrabold uppercase tracking-wider text-stone-600">Password</label>
+                        <a th:href="@{/forgot-password}" class="text-xs sm:text-sm font-extrabold text-orange-600 hover:underline">
+                            Forgot password?
+                        </a>
+                    </div>
+                    <div class="relative">
+                        <input id="passwordInput" type="password" name="password" required placeholder="••••••••"
+                               class="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl text-base font-medium focus:bg-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 focus:outline-none transition pr-20">
+                        <button id="togglePassBtn" type="button" onclick="togglePass()"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-extrabold text-stone-500 hover:text-stone-900 px-2.5 py-1 rounded-lg hover:bg-stone-200/60 transition">
+                            SHOW
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit"
+                        class="w-full bg-orange-500 hover:bg-orange-600 text-white text-base font-extrabold py-3.5 rounded-xl shadow-lg shadow-orange-200 transition transform active:scale-[0.99]">
+                    CONTINUE &rarr;
+                </button>
+            </form>
+
+            <!-- One-click credential autofill buttons for testing all 4 RBAC roles -->
+            <div class="mt-6 pt-5 border-t border-stone-100">
+                <div class="flex items-center justify-between mb-3">
+                    <p class="text-xs font-extrabold text-stone-500 uppercase tracking-wider">Instant Demo Login</p>
+                    <span class="text-xs font-mono font-semibold text-stone-500">pass: password123</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5 text-sm">
+                    <button type="button" onclick="fillDemo('customer@geofleet.com')"
+                            class="text-left bg-orange-50/80 hover:bg-orange-100 text-orange-900 font-bold py-2.5 px-3.5 rounded-xl border border-orange-200 transition">
+                        <div>Customer</div>
+                        <div class="text-xs font-normal text-orange-700">Browse &amp; live track</div>
+                    </button>
+                    <button type="button" onclick="fillDemo('kitchen1@geofleet.com')"
+                            class="text-left bg-amber-50/80 hover:bg-amber-100 text-amber-900 font-bold py-2.5 px-3.5 rounded-xl border border-amber-200 transition">
+                        <div>Restaurant</div>
+                        <div class="text-xs font-normal text-amber-700">Accept &amp; dispatch orders</div>
+                    </button>
+                    <button type="button" onclick="fillDemo('rider1@geofleet.com')"
+                            class="text-left bg-emerald-50/80 hover:bg-emerald-100 text-emerald-900 font-bold py-2.5 px-3.5 rounded-xl border border-emerald-200 transition">
+                        <div>Rider 1 (Nearest)</div>
+                        <div class="text-xs font-normal text-emerald-700">GPS telemetry &amp; delivery</div>
+                    </button>
+                    <button type="button" onclick="fillDemo('admin@geofleet.com')"
+                            class="text-left bg-stone-100 hover:bg-stone-200 text-stone-900 font-bold py-2.5 px-3.5 rounded-xl border border-stone-200 transition">
+                        <div>Admin Fleet</div>
+                        <div class="text-xs font-normal text-stone-600">Command &amp; Redis pool</div>
+                    </button>
+                </div>
+            </div>
+
+            <p class="text-center text-sm sm:text-base text-stone-600 mt-6">
+                New to GeoFleet? <a th:href="@{/register}" class="text-orange-600 font-extrabold hover:underline">Create an account</a>
+            </p>
+        </div>
+    </div>
+</main>
+
+<!-- Helpers for demo account autofill and password visibility toggle -->
+<script>
+    function fillDemo(email) {
+        document.getElementById('emailInput').value = email;
+        document.getElementById('passwordInput').value = 'password123';
+    }
+    function togglePass() {
+        const inp = document.getElementById('passwordInput');
+        const btn = document.getElementById('togglePassBtn');
+        const isHidden = inp.type === 'password';
+        inp.type = isHidden ? 'text' : 'password';
+        btn.textContent = isHidden ? 'HIDE' : 'SHOW';
+    }
+</script>
+
+<script>
+    if (window.location.search.includes('logout')) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+    }
+</script>
+
+</body>
+</html>

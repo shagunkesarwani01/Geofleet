@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Menu & Checkout')}"></head>
+<body class="bg-[#F8F9FA] min-h-screen font-sans">
+
+<!-- Shared navigation bar and global flash alerts -->
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+<div th:replace="~{fragments/layout :: alerts}"></div>
+
+<main class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- Restaurant header summary with rating and estimated dispatch time -->
+    <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-stone-100 mb-6">
+        <a th:href="@{/customer/restaurants}" class="text-xs font-extrabold text-orange-600 hover:underline uppercase tracking-wider">
+            &larr; All Restaurants
+        </a>
+        <div class="flex flex-wrap items-center justify-between gap-4 mt-2">
+            <div>
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-stone-900" th:text="${restaurant.name}">Restaurant</h1>
+                <p class="text-sm text-stone-500 mt-1" th:text="${restaurant.address}">Address</p>
+            </div>
+            <div class="flex items-center space-x-3">
+                <div class="border border-stone-200 rounded-2xl px-4 py-2 text-center">
+                    <div class="text-emerald-600 font-extrabold text-sm">4.5 &#9733;</div>
+                    <div class="text-[10px] text-stone-400 font-bold uppercase">1K+ Ratings</div>
+                </div>
+                <div class="border border-stone-200 rounded-2xl px-4 py-2 text-center">
+                    <div class="text-orange-600 font-extrabold text-sm">25 MINS</div>
+                    <div class="text-[10px] text-stone-400 font-bold uppercase">Fast Dispatch</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Idempotent order submission form bound to OrderRequestDto -->
+    <form th:action="@{/customer/orders}" th:object="${orderRequest}" method="post" class="space-y-6">
+        <input type="hidden" th:field="*{restaurantId}">
+        <input type="hidden" th:field="*{idempotencyKey}">
+
+        <!-- Menu catalog list with dynamic quantity steppers -->
+        <div class="bg-white rounded-3xl shadow-sm border border-stone-100 divide-y divide-stone-100 overflow-hidden">
+            <div class="px-6 py-4 bg-orange-50/50 border-b border-stone-100 flex justify-between items-center">
+                <h2 class="font-extrabold text-stone-800">Recommended Dishes</h2>
+                <span class="text-xs font-bold text-orange-600">Select quantities to add to cart</span>
+            </div>
+
+            <div th:each="item : ${menuItems}" class="p-6 flex items-center justify-between gap-4 hover:bg-stone-50/60 transition">
+                <div class="flex items-center space-x-4">
+                    <img th:if="${item.imageUrl != null}" th:src="${item.imageUrl}" alt="Dish"
+                         class="w-20 h-20 rounded-2xl object-cover border border-stone-200 shadow-xs">
+                    <div th:if="${item.imageUrl == null}"
+                         class="w-20 h-20 rounded-2xl bg-gradient-to-br from-orange-100 to-amber-100 text-orange-600 flex items-center justify-center font-extrabold text-xl border border-orange-200">
+                        &#127858;
+                    </div>
+                    <div>
+                        <span class="inline-block w-3.5 h-3.5 border-2 border-emerald-600 rounded-xs p-0.5 mb-1">
+                            <span class="block w-full h-full rounded-full bg-emerald-600"></span>
+                        </span>
+                        <h3 class="font-extrabold text-base text-stone-900" th:text="${item.name}">Item</h3>
+                        <p class="text-sm font-extrabold text-stone-800 mt-0.5" th:text="'₹' + ${item.price}">₹200</p>
+                        <p class="text-xs text-stone-500 mt-1 max-w-md" th:text="${item.description}">Desc</p>
+                    </div>
+                </div>
+
+                <!-- Quantity increment/decrement stepper bound to item ID -->
+                <div class="flex items-center border-2 border-orange-500 rounded-xl overflow-hidden bg-white shadow-xs">
+                    <button type="button" onclick="stepQty(this, -1)"
+                            class="px-3 py-1.5 text-orange-600 font-extrabold hover:bg-orange-50 transition">
+                        &minus;
+                    </button>
+                    <input type="number" min="0" max="20"
+                           th:name="'quantities[' + ${item.id} + ']'"
+                           th:attr="data-price=${item.price}"
+                           value="0" oninput="recalcTotal()"
+                           class="qty-input w-10 text-center font-extrabold text-sm text-orange-600 focus:outline-none">
+                    <button type="button" onclick="stepQty(this, 1)"
+                            class="px-3 py-1.5 text-orange-600 font-extrabold hover:bg-orange-50 transition">
+                        +
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Delivery address, hidden GPS coordinates, and cart subtotal checkout panel -->
+        <div class="bg-white rounded-3xl shadow-sm border border-stone-100 p-6 sm:p-8 space-y-5">
+            <div class="flex items-center justify-between">
+                <h2 class="text-lg font-extrabold text-stone-900">Delivery Drop Location</h2>
+                <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
+                    Verified GPS Pin
+                </span>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1.5">Complete Address</label>
+                <input type="text" th:field="*{deliveryAddress}" required
+                       class="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl text-sm font-medium focus:bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none">
+            </div>
+
+            <input type="hidden" id="deliveryLat" th:field="*{deliveryLat}">
+            <input type="hidden" id="deliveryLng" th:field="*{deliveryLng}">
+
+            <div class="pt-3 border-t border-stone-100 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <p class="text-xs font-bold uppercase text-stone-400">Cart Subtotal</p>
+                    <p id="liveCartTotal" class="text-2xl font-extrabold text-stone-900">₹0.00</p>
+                </div>
+                <button type="submit"
+                        class="flex-grow sm:flex-grow-0 sm:px-10 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-4 rounded-2xl shadow-lg shadow-emerald-200 transition">
+                    PLACE ORDER &amp; PAY &rarr;
+                </button>
+            </div>
+        </div>
+    </form>
+</main>
+
+<!-- Handles cart quantity steppers, live subtotal calculation, and browser GPS capture -->
+<script>
+    function stepQty(btn, delta) {
+        const input = btn.parentElement.querySelector('.qty-input');
+        const current = parseInt(input.value || '0', 10);
+        const next = Math.max(0, Math.min(20, current + delta));
+        input.value = next;
+        recalcTotal();
+    }
+
+    function recalcTotal() {
+        let total = 0;
+        document.querySelectorAll('.qty-input').forEach(input => {
+            const qty = parseInt(input.value || '0', 10);
+            const price = parseFloat(input.dataset.price || '0');
+            total += qty * price;
+        });
+        document.getElementById('liveCartTotal').textContent = '₹' + total.toFixed(2);
+    }
+
+    if ('geolocation' in navigator) {
+        navigator.geolocation.getCurrentPosition((pos) => {
+            const latInput = document.getElementById('deliveryLat');
+            const lngInput = document.getElementById('deliveryLng');
+            if (latInput && lngInput) {
+                latInput.value = pos.coords.latitude;
+                lngInput.value = pos.coords.longitude;
+            }
+        });
+    }
+</script>
+</body>
+</html>

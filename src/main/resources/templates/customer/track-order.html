@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Live Order Tracking')}"></head>
+<body class="bg-[#F8F9FA] min-h-screen font-sans">
+
+<!-- Shared navigation bar and global flash alerts -->
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+<div th:replace="~{fragments/layout :: alerts}"></div>
+
+<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <!-- Order header with SSE connection indicator and 6-stage progress bar -->
+    <div class="bg-white rounded-3xl shadow-sm border border-stone-100 p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <a th:href="@{/customer/restaurants}" class="text-xs font-extrabold text-orange-600 hover:underline uppercase tracking-wider">
+                    &larr; All Orders
+                </a>
+                <h1 class="text-2xl font-extrabold text-stone-900 mt-1" th:text="'Order #' + ${order.id}">Order</h1>
+                <p class="text-sm text-stone-500" th:text="${order.restaurant.name} + ' &rarr; ' + ${order.deliveryAddress}"></p>
+            </div>
+            <div class="flex items-center space-x-3">
+                <span id="sseIndicator" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    &bull; SSE Live Connecting...
+                </span>
+                <span id="liveStatusBadge" class="px-4 py-2 rounded-full text-xs font-extrabold uppercase tracking-wider bg-orange-500 text-white shadow-sm"
+                      th:text="${order.status}">PLACED</span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 pt-2">
+            <div data-step="PLACED" class="step-pill text-center p-2.5 rounded-xl border border-stone-200 bg-stone-50 text-[11px] font-extrabold text-stone-500">
+                1. Placed
+            </div>
+            <div data-step="ACCEPTED" class="step-pill text-center p-2.5 rounded-xl border border-stone-200 bg-stone-50 text-[11px] font-extrabold text-stone-500">
+                2. Accepted
+            </div>
+            <div data-step="PREPARING" class="step-pill text-center p-2.5 rounded-xl border border-stone-200 bg-stone-50 text-[11px] font-extrabold text-stone-500">
+                3. Cooking
+            </div>
+            <div data-step="RIDER_ASSIGNED" class="step-pill text-center p-2.5 rounded-xl border border-stone-200 bg-stone-50 text-[11px] font-extrabold text-stone-500">
+                4. Rider Assigned
+            </div>
+            <div data-step="PICKED_UP" class="step-pill text-center p-2.5 rounded-xl border border-stone-200 bg-stone-50 text-[11px] font-extrabold text-stone-500">
+                5. On The Way
+            </div>
+            <div data-step="DELIVERED" class="step-pill text-center p-2.5 rounded-xl border border-stone-200 bg-stone-50 text-[11px] font-extrabold text-stone-500">
+                6. Delivered
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Real-time Leaflet map container for restaurant, drop-off, and live rider pin -->
+        <div class="lg:col-span-2 bg-white rounded-3xl shadow-sm border border-stone-100 p-5">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="font-extrabold text-stone-900">Live Delivery Partner Map</h2>
+                <span id="liveMessage" class="text-xs font-semibold text-orange-600 bg-orange-50 px-3 py-1 rounded-full">
+                    Awaiting real-time telemetry...
+                </span>
+            </div>
+
+            <div th:replace="~{fragments/live-map :: map}"></div>
+        </div>
+
+        <!-- Sidebar displaying assigned rider, itemized bill, and status audit log -->
+        <div class="space-y-6">
+            <!-- Assigned delivery partner card -->
+            <div class="bg-white rounded-3xl shadow-sm border border-stone-100 p-6">
+                <h2 class="text-xs font-extrabold uppercase tracking-wider text-stone-400 mb-3">Delivery Partner</h2>
+                <div id="riderInfoBox" class="text-sm text-stone-700 space-y-1">
+                    <div th:if="${order.rider != null}" class="flex items-center space-x-3">
+                        <div class="w-11 h-11 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center font-extrabold text-lg">
+                            &#128757;
+                        </div>
+                        <div>
+                            <p class="font-extrabold text-base text-stone-900" th:text="${order.rider.user.name}">Rider Name</p>
+                            <p class="font-mono text-xs font-bold text-orange-600" th:text="${order.rider.vehicleNumber}"></p>
+                            <p class="text-xs text-stone-500" th:text="'Ph: ' + ${order.rider.user.phone}"></p>
+                        </div>
+                    </div>
+                    <div th:if="${order.rider == null}" class="text-stone-500 text-xs bg-orange-50/70 p-3.5 rounded-2xl border border-orange-100">
+                        Nearest rider within 5 km will be auto-dispatched as soon as the kitchen marks your food ready.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Itemized order total summary -->
+            <div class="bg-white rounded-3xl shadow-sm border border-stone-100 p-6">
+                <h2 class="text-xs font-extrabold uppercase tracking-wider text-stone-400 mb-3">Bill Summary</h2>
+                <ul class="divide-y divide-stone-100 text-sm">
+                    <li th:each="item : ${order.items}" class="py-2.5 flex justify-between">
+                        <span class="font-medium text-stone-700" th:text="${item.menuItem.name} + ' &times; ' + ${item.quantity}">Item</span>
+                        <span class="font-bold text-stone-900" th:text="'₹' + ${item.priceAtOrder * item.quantity}">₹0</span>
+                    </li>
+                </ul>
+                <div class="border-t border-stone-200 mt-3 pt-3 flex justify-between font-extrabold text-base text-stone-900">
+                    <span>To Pay / Paid</span>
+                    <span class="text-orange-600" th:text="'₹' + ${order.totalAmount}">₹0</span>
+                </div>
+            </div>
+
+            <!-- Chronological order status audit trail -->
+            <div class="bg-white rounded-3xl shadow-sm border border-stone-100 p-6">
+                <h2 class="text-xs font-extrabold uppercase tracking-wider text-stone-400 mb-3">Live Event Timeline</h2>
+                <ul id="auditTimeline" class="space-y-2.5 text-xs text-stone-600">
+                    <li th:each="h : ${historyList}" class="border-l-2 border-orange-500 pl-3 py-0.5">
+                        <span class="font-extrabold text-stone-900" th:text="${h.newStatus}">STATUS</span>
+                        <span class="text-stone-400 ml-1" th:text="${#temporals.format(h.changedAt, 'HH:mm:ss')}"></span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- Initializes Leaflet map markers and subscribes to Spring Boot SSE order updates -->
+<script th:inline="javascript">
+    const orderId = [[${order.id}]];
+    const initialStatus = [[${order.status.name()}]];
+    const restLat = [[${order.restaurant.latitude}]];
+    const restLng = [[${order.restaurant.longitude}]];
+    const restName = [[${order.restaurant.name}]];
+    const destLat = [[${order.deliveryLat}]];
+    const destLng = [[${order.deliveryLng}]];
+    let riderLat = [[${order.rider != null ? order.rider.lastLat : null}]];
+    let riderLng = [[${order.rider != null ? order.rider.lastLng : null}]];
+
+    const orderedSteps = ['PLACED', 'ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP', 'RIDER_ASSIGNED', 'PICKED_UP', 'DELIVERED'];
+    function syncStepper(currentStatus) {
+        const activeIdx = orderedSteps.indexOf(currentStatus);
+        document.querySelectorAll('.step-pill').forEach(el => {
+            const stepName = el.getAttribute('data-step');
+            const stepIdx = orderedSteps.indexOf(stepName);
+            if (activeIdx >= stepIdx && activeIdx !== -1) {
+                el.className = 'step-pill text-center p-2.5 rounded-xl border border-orange-500 bg-orange-500 text-white text-[11px] font-extrabold shadow-xs';
+            }
+        });
+    }
+    syncStepper(initialStatus);
+
+    const map = L.map('trackingMap').setView([(restLat + destLat) / 2, (restLng + destLng) / 2], 14);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+    setTimeout(() => map.invalidateSize(), 200);
+
+    L.marker([restLat, restLng]).addTo(map).bindPopup('<b>Restaurant:</b> ' + restName);
+    L.marker([destLat, destLng]).addTo(map).bindPopup('<b>Delivery Drop-off</b>');
+
+    let riderMarker = null;
+    if (riderLat != null && riderLng != null) {
+        riderMarker = L.circleMarker([riderLat, riderLng], {
+            radius: 11, color: '#EA580C', fillColor: '#FC8019', fillOpacity: 0.95
+        }).addTo(map).bindPopup('<b>Delivery Rider</b>').openPopup();
+    }
+
+    const eventSource = new EventSource('/api/orders/' + orderId + '/stream');
+
+    eventSource.addEventListener('connected', () => {
+        const badge = document.getElementById('sseIndicator');
+        badge.textContent = '• Live Tracking Active';
+    });
+
+    eventSource.addEventListener('order-update', (event) => {
+        const data = JSON.parse(event.data);
+        document.getElementById('liveStatusBadge').textContent = data.status;
+        document.getElementById('liveMessage').textContent = data.message;
+        syncStepper(data.status);
+
+        if (data.riderName) {
+            document.getElementById('riderInfoBox').innerHTML = `
+                <div class="flex items-center space-x-3">
+                    <div class="w-11 h-11 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center font-extrabold text-lg">&#128757;</div>
+                    <div>
+                        <p class="font-extrabold text-base text-stone-900">${data.riderName}</p>
+                        <p class="font-mono text-xs font-bold text-orange-600">${data.riderVehicle}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        if (data.riderLat != null && data.riderLng != null) {
+            if (!riderMarker) {
+                riderMarker = L.circleMarker([data.riderLat, data.riderLng], {
+                    radius: 11, color: '#EA580C', fillColor: '#FC8019', fillOpacity: 0.95
+                }).addTo(map).bindPopup('<b>Delivery Rider</b>').openPopup();
+            } else {
+                riderMarker.setLatLng([data.riderLat, data.riderLng]);
+            }
+            map.panTo([data.riderLat, data.riderLng]);
+        }
+
+        const timeline = document.getElementById('auditTimeline');
+        const li = document.createElement('li');
+        li.className = 'border-l-2 border-orange-500 pl-3 py-0.5';
+        li.innerHTML = `<span class="font-extrabold text-stone-900">${data.status}</span> <span class="text-stone-500 ml-1">${data.message}</span>`;
+        timeline.appendChild(li);
+    });
+
+    eventSource.onerror = () => {
+        const badge = document.getElementById('sseIndicator');
+        badge.textContent = 'Reconnecting...';
+        badge.className = 'px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800';
+    };
+</script>
+</body>
+</html>
