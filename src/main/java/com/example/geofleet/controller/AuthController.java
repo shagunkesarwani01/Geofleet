@@ -11,7 +11,6 @@ import com.example.geofleet.service.AuthService;
 import com.example.geofleet.service.OtpService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Controller;
@@ -27,7 +26,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.util.List;
 import java.util.Optional;
 
-@Slf4j
 @Controller
 @RequiredArgsConstructor
 public class AuthController {
@@ -80,21 +78,13 @@ public class AuthController {
             return "auth/register";
         }
 
-        try {
-            String mockOtp = authService.registerUser(request);
-            redirectAttributes.addAttribute("email", request.getEmail().trim().toLowerCase());
-            if (mockOtp != null) {
-                redirectAttributes.addFlashAttribute("mockOtp", mockOtp);
-            }
-            redirectAttributes.addFlashAttribute("successMessage", "Registration successful! Enter the 6-digit OTP to activate your account.");
-            return "redirect:/verify-otp";
-        } catch (Exception ex) {
-            // Log exact registration or SMTP failure and preserve entered form fields on the page
-            log.error("Registration failed for email {}: {}", request.getEmail(), ex.getMessage(), ex);
-            model.addAttribute("roles", List.of(Role.ROLE_CUSTOMER, Role.ROLE_RESTAURANT, Role.ROLE_RIDER));
-            model.addAttribute("errorMessage", ex.getMessage() != null ? ex.getMessage() : "Registration failed. Please check your details or email configuration.");
-            return "auth/register";
+        String mockOtp = authService.registerUser(request);
+        redirectAttributes.addAttribute("email", request.getEmail().trim().toLowerCase());
+        if (mockOtp != null) {
+            redirectAttributes.addFlashAttribute("mockOtp", mockOtp);
         }
+        redirectAttributes.addFlashAttribute("successMessage", "Registration successful! Enter the 6-digit OTP to activate your account.");
+        return "redirect:/verify-otp";
     }
 
     @GetMapping("/verify-otp")
