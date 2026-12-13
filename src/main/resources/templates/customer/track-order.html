@@ -138,6 +138,17 @@
     }
     syncStepper(initialStatus);
 
+    function formatIstTime(isoTimestamp) {
+        const dateObj = isoTimestamp ? new Date(isoTimestamp) : new Date();
+        return dateObj.toLocaleTimeString('en-GB', {
+            timeZone: 'Asia/Kolkata',
+            hour12: false,
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+        });
+    }
+
     const map = L.map('trackingMap').setView([(restLat + destLat) / 2, (restLng + destLng) / 2], 14);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors'
@@ -159,6 +170,7 @@
     eventSource.addEventListener('connected', () => {
         const badge = document.getElementById('sseIndicator');
         badge.textContent = '• Live Tracking Active';
+        badge.className = 'px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200';
     });
 
     eventSource.addEventListener('order-update', (event) => {
@@ -190,11 +202,20 @@
             map.panTo([data.riderLat, data.riderLng]);
         }
 
-        const timeline = document.getElementById('auditTimeline');
-        const li = document.createElement('li');
-        li.className = 'border-l-2 border-orange-500 pl-3 py-0.5';
-        li.innerHTML = `<span class="font-extrabold text-stone-900">${data.status}</span> <span class="text-stone-500 ml-1">${data.message}</span>`;
-        timeline.appendChild(li);
+        // Only append actual status transitions (skip 2-second GPS telemetry pings)
+        if (data.message !== 'Live rider GPS updated') {
+            const timeline = document.getElementById('auditTimeline');
+            const li = document.createElement('li');
+            li.className = 'border-l-2 border-orange-500 pl-3 py-0.5';
+            li.innerHTML = `<span class="font-extrabold text-stone-900">${data.status}</span> <span class="text-stone-400 ml-1">${formatIstTime(data.timestamp)}</span>`;
+            timeline.appendChild(li);
+        }
+
+        if (data.status === 'DELIVERED' || data.status === 'CANCELLED') {
+            const badge = document.getElementById('sseIndicator');
+            badge.textContent = '• Order Completed';
+            eventSource.close();
+        }
     });
 
     eventSource.onerror = () => {

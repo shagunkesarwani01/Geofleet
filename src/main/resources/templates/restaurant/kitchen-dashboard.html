@@ -23,7 +23,7 @@
                     <span th:text="${restaurant.address}">Address</span>
                     <span class="mx-2 text-stone-600">|</span>
                     <span class="font-mono text-orange-300"
-                          th:text="'Geo Anchor: (' + ${restaurant.latitude} + ', ' + ${restaurant.longitude} + ')'">Coords</span>
+                          th:text="'Geo Anchor: (' + ${restaurant.latitude} + ', ' +${restaurant.longitude} + ')'">Coords</span>
                 </p>
             </div>
 
@@ -282,6 +282,8 @@
 <!-- Filters order cards by status and manages the edit dish modal state -->
 <script>
     function filterKitchenCards(filter) {
+        // Persist active filter tab across auto-reloads
+        sessionStorage.setItem('kitchenFilter', filter);
         document.querySelectorAll('.kitchen-order-card').forEach(card => {
             const st = card.dataset.status;
             const show = filter === 'ALL'
@@ -305,6 +307,21 @@
     function closeEditModal() {
         document.getElementById('editDishModal').classList.add('hidden');
     }
+
+    // Restore previously selected filter tab on page load
+    const savedKitchenFilter = sessionStorage.getItem('kitchenFilter');
+    if (savedKitchenFilter && savedKitchenFilter !== 'ALL') {
+        filterKitchenCards(savedKitchenFilter);
+    }
+
+    // Auto-refresh kitchen board every 5 seconds unless a modal is open or user is typing
+    setInterval(() => {
+        const isModalOpen = !document.getElementById('editDishModal').classList.contains('hidden');
+        const isTyping = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
+        if (!isModalOpen && !isTyping) {
+            window.location.reload();
+        }
+    }, 5000);
 </script>
 
 </body>

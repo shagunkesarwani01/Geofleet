@@ -28,7 +28,10 @@ public class TrackingSseController {
     @GetMapping(value = "/{orderId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Transactional(readOnly = true)
     public SseEmitter streamOrderUpdates(@PathVariable Long orderId,
-                                         @AuthenticationPrincipal CustomUserDetails currentUser) {
+                                         @AuthenticationPrincipal CustomUserDetails currentUser,
+                                         jakarta.servlet.http.HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-cache, no-transform");
+        response.setHeader("X-Accel-Buffering", "no");
         OrderEntity order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found."));
 

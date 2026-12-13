@@ -15,5 +15,5 @@ RUN addgroup -S geofleet && adduser -S geofleet -G geofleet \
 COPY --from=builder --chown=geofleet:geofleet /build/target/*.jar app.jar
 USER geofleet
 EXPOSE 8080
-ENV JAVA_OPTS="-Xms256m -Xmx512m -XX:+UseG1GC"
+ENV JAVA_OPTS="-Xms256m -Xmx512m -XX:+UseG1GC -Duser.timezone=Asia/Kolkata"
 ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]

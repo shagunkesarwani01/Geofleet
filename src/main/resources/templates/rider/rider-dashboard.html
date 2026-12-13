@@ -324,6 +324,15 @@
             alert('Please allow browser location permission: ' + err.message);
         });
     }
+
+    // Auto-refresh rider hub every 5 seconds to catch newly dispatched orders,
+    // pausing automatically while the 2-second route simulator is running or user is typing
+    setInterval(() => {
+        const isTyping = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
+        if (!driveTimer && !isTyping) {
+            window.location.reload();
+        }
+    }, 5000);
 </script>
 </body>
 </html>

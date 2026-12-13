@@ -23,6 +23,9 @@ services:
         condition: service_healthy
     ports:
       - "80:8080"
+    environment:
+      TZ: Asia/Kolkata
+      JAVA_TOOL_OPTIONS: "-Xms256m -Xmx512m"
     env_file:
       - .env
     volumes:

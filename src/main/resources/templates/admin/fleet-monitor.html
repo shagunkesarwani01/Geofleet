@@ -92,23 +92,23 @@
     <!-- Directory panel filter tabs and instant row search bar -->
     <div class="bg-white rounded-2xl p-3 border border-stone-100 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-1.5" id="adminTabs">
-            <button type="button" onclick="switchTab('all', this)"
+            <button type="button" data-tab="all" onclick="switchTab('all', this)"
                     class="tab-btn bg-stone-900 text-white text-xs font-extrabold px-4 py-2 rounded-xl transition">
                 All Panels
             </button>
-            <button type="button" onclick="switchTab('orders', this)"
+            <button type="button" data-tab="orders" onclick="switchTab('orders', this)"
                     class="tab-btn bg-stone-100 text-stone-600 hover:bg-stone-200 text-xs font-extrabold px-4 py-2 rounded-xl transition">
                 Dispatch Queue
             </button>
-            <button type="button" onclick="switchTab('restaurants', this)"
+            <button type="button" data-tab="restaurants" onclick="switchTab('restaurants', this)"
                     class="tab-btn bg-stone-100 text-stone-600 hover:bg-stone-200 text-xs font-extrabold px-4 py-2 rounded-xl transition">
                 Restaurants
             </button>
-            <button type="button" onclick="switchTab('riders', this)"
+            <button type="button" data-tab="riders" onclick="switchTab('riders', this)"
                     class="tab-btn bg-stone-100 text-stone-600 hover:bg-stone-200 text-xs font-extrabold px-4 py-2 rounded-xl transition">
                 Riders Fleet
             </button>
-            <button type="button" onclick="switchTab('customers', this)"
+            <button type="button" data-tab="customers" onclick="switchTab('customers', this)"
                     class="tab-btn bg-stone-100 text-stone-600 hover:bg-stone-200 text-xs font-extrabold px-4 py-2 rounded-xl transition">
                 Customers
             </button>
@@ -365,7 +365,7 @@
 </main>
 
 <!-- Modal dialogs for creating and editing customers, restaurants, and riders -->
-<div id="addCustomerModal" class="hidden fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+<div id="addCustomerModal" class="admin-modal hidden fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
         <div class="flex justify-between items-center border-b pb-3">
             <h3 class="text-lg font-extrabold text-stone-900">Add New Customer</h3>
@@ -384,7 +384,7 @@
     </div>
 </div>
 
-<div id="editCustomerModal" class="hidden fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+<div id="editCustomerModal" class="admin-modal hidden fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
         <div class="flex justify-between items-center border-b pb-3">
             <h3 class="text-lg font-extrabold text-stone-900">Update Customer</h3>
@@ -407,7 +407,7 @@
     </div>
 </div>
 
-<div id="addRestaurantModal" class="hidden fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+<div id="addRestaurantModal" class="admin-modal hidden fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
         <div class="flex justify-between items-center border-b pb-3">
             <h3 class="text-lg font-extrabold text-stone-900">Add Partner Restaurant</h3>
@@ -430,7 +430,7 @@
     </div>
 </div>
 
-<div id="editRestaurantModal" class="hidden fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+<div id="editRestaurantModal" class="admin-modal hidden fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
         <div class="flex justify-between items-center border-b pb-3">
             <h3 class="text-lg font-extrabold text-stone-900">Update Restaurant</h3>
@@ -455,7 +455,7 @@
     </div>
 </div>
 
-<div id="addRiderModal" class="hidden fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+<div id="addRiderModal" class="admin-modal hidden fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
         <div class="flex justify-between items-center border-b pb-3">
             <h3 class="text-lg font-extrabold text-stone-900">Onboard New Rider</h3>
@@ -475,7 +475,7 @@
     </div>
 </div>
 
-<div id="editRiderModal" class="hidden fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+<div id="editRiderModal" class="admin-modal hidden fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
         <div class="flex justify-between items-center border-b pb-3">
             <h3 class="text-lg font-extrabold text-stone-900">Update Rider Details</h3>
@@ -507,6 +507,8 @@
     function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
     function switchTab(panelName, btn) {
+        // Persist selected directory tab across auto-reloads
+        sessionStorage.setItem('adminActiveTab', panelName);
         document.querySelectorAll('.tab-btn').forEach(b => {
             b.classList.remove('bg-stone-900', 'text-white');
             b.classList.add('bg-stone-100', 'text-stone-600');
@@ -562,6 +564,24 @@
             document.getElementById('newRestLng').value = pos.coords.longitude;
         });
     }
+
+    // Restore previously selected directory tab on page load
+    const savedAdminTab = sessionStorage.getItem('adminActiveTab');
+    if (savedAdminTab && savedAdminTab !== 'all') {
+        const targetTabBtn = document.querySelector(`.tab-btn[data-tab="${savedAdminTab}"]`);
+        if (targetTabBtn) {
+            switchTab(savedAdminTab, targetTabBtn);
+        }
+    }
+
+    // Auto-refresh admin fleet monitor every 5 seconds unless a modal is open or user is searching/typing
+    setInterval(() => {
+        const hasOpenModal = Array.from(document.querySelectorAll('.admin-modal')).some(m => !m.classList.contains('hidden'));
+        const isTyping = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
+        if (!hasOpenModal && !isTyping) {
+            window.location.reload();
+        }
+    }, 5000);
 </script>
 
 </body>
